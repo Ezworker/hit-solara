@@ -6,10 +6,13 @@ let voices = 0;
 const MAX_VOICES = 18;
 const loops = {};
 
-// Browsers allow sound only after a tap or key press.
+// Browsers allow sound only after a tap or key press. Runs on every tap, because calls, alarms and app switches
+// can stop the sound at any time.
 export function unlockAudio() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!context && Context) {
+    // Without this, iPhones in silent mode play nothing at all.
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     context = new Context();
     master = context.createDynamicsCompressor();
     master.connect(context.destination);
@@ -17,8 +20,11 @@ export function unlockAudio() {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (context?.state === 'suspended') context.resume();
+  if (context && context.state !== 'running') context.resume().catch(() => {}); // Refused until the next tap: getState() shows it.
 }
+
+// 'running', or why there is no sound, for the DEV menu.
+export const getState = () => context?.state ?? 'locked';
 
 // { context, output, noise } once audio is running, otherwise null.
 export function getAudio() {

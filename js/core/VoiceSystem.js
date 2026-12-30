@@ -24,6 +24,7 @@ export class VoiceSystem {
     this.last = null;
     this.buffers = new Map();
     this.playing = null; // The clip being heard, or fetched.
+    this.unheard = null; // The line on screen, if sound was locked when it came up.
   }
 
   // Queues one story line after any other story lines, ahead of everything else.
@@ -66,12 +67,14 @@ export class VoiceSystem {
 
   // Cuts off the current clip.
   hush() {
+    this.unheard = null;
     this.playing?.source?.stop();
     this.playing = null;
   }
 
   update(dt) {
     this.left -= dt;
+    if (this.unheard && this.left > 0 && getAudio()) this.play(this.unheard);
     if (this.left > 0 || !this.queue.length) return;
     const line = this.queue.shift();
     this.last = line;
@@ -83,8 +86,12 @@ export class VoiceSystem {
 
   async play(line) {
     this.hush();
+    this.unheard = null;
     const audio = getAudio();
-    if (!audio) return;
+    if (!audio) {
+      this.unheard = line; // Sound is still locked. Starts late if the player taps in time.
+      return;
+    }
     const url = this.clips[line.id];
     if (FILTERED.has(line.channel)) this.squelch(audio);
     if (!url) return;

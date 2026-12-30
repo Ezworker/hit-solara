@@ -8,7 +8,7 @@ const [
   { AssetManager }, { BubbleLoader }, { ColliderGrid }, { InputManager },
   { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { createEnvironment },
   { VehicleManager }, { PlayerController }, { CameraRig }, { HUDController },
-  { City }, { unlockAudio }, { ActionLayer }, { Minimap },
+  { City }, { unlockAudio, getState }, { ActionLayer }, { Minimap },
   { Sandbox }, { MissionEngine },
 ] = await Promise.all([
   import('./core/AssetManager.js'), import('./core/BubbleLoader.js'), import('./core/Collision.js'), import('./core/InputManager.js'),
@@ -19,7 +19,7 @@ const [
 ]);
 
 async function loadJson(name) {
-  const response = await fetch(`./data/${name}.json`);
+  const response = await fetch(`./data/${name}.json`, { cache: 'no-cache' }); // Asks if it changed, so new voices and fixes show up at once.
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
@@ -80,6 +80,7 @@ const hud = new HUDController(document.getElementById('hud'), input, {
     '+$10,000 Cash': () => { action.state.cash += 10000; },
     'Spawn boat (river)': () => { hud.closeMenus(); spawnBoat(); },
     'Reset / flip car': () => { hud.closeMenus(); resetCar(); },
+    'Test Voice': () => testVoice(),
     'Reset Save Data': () => sandbox.erase(),
   },
   devJumps: Object.fromEntries([...missions.order.slice(1).map((id, i) => [`M${i + 1}`, id]), ...missions.order.flatMap((id) => missions.missions[id].choices ?? []).map((id) => [`End ${id.slice(-1).toUpperCase()}`, id])]
@@ -121,7 +122,8 @@ hud.wheel.contents = (slot) => {
   return { icon: id, name, ammo: kind === 'melee' ? '' : kind === 'throw' ? `x${mag + reserve}` : `${mag}/${reserve}`, current: id === combat.current };
 };
 document.getElementById('boot-badge').classList.add('playing');
-for (const type of ['pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
+// Phones differ in which of these counts as a tap. Captured, so no button can swallow it.
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(type, unlockAudio, true);
 
 function setQuality(level) {
   quality = level;
@@ -216,6 +218,19 @@ function toggleVehicle(near) {
     if (burn >= 0 || Math.abs(physics.speed) < MAX_EXIT_SPEED) leaveVehicle();
     else flash('Slow down to get out');
   } else if (near && player.stun <= 0 && !action.ending) action.take(near);
+}
+
+// Plays one line and says what the sound system is doing, to find out why a phone is silent.
+function testVoice() {
+  const { voice } = action;
+  voice.clear();
+  voice.left = 0;
+  voice.cue('ch1_i_02');
+  setTimeout(() => {
+    const heard = voice.playing?.source ? 'voice playing' : 'voice NOT playing';
+    flash(`${heard} · sound ${getState()} · ${Object.keys(audio).length} clips`);
+    flashUntil += 5000;
+  }, 1500);
 }
 
 let flashText = null;
