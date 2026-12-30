@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GeometryWriter } from '../core/GeometryWriter.js';
 import { makeBox } from '../core/Collision.js';
 import { mergeGeometry } from '../core/mergeGeometry.js';
+import { RoadNetwork } from './RoadNetwork.js';
 
 const RAIL_HEIGHT = 0.95;
 const dummy = new THREE.Object3D();
@@ -107,10 +108,16 @@ export class ChunkBuilder {
   }
 
   // A flat strip along a segment, between two lateral offsets (+ is left).
-  strip(out, { a, b }, from, to, lift, color, t0 = 0, t1 = 1) {
+  strip(out, seg, from, to, lift, color, t0 = 0, t1 = 1) {
+    const { a, b } = seg;
+    // Sloping stretches get extra slices, so the surface looks as smooth as it drives.
+    if (t1 - t0 > 0.4 && (Math.abs(a.slope) > 0.004 || Math.abs(b.slope) > 0.004)) {
+      for (let k = 0; k < 3; k++) this.strip(out, seg, from, to, lift, color, t0 + ((t1 - t0) * k) / 3, t0 + ((t1 - t0) * (k + 1)) / 3);
+      return;
+    }
     const p = (t, off) => [
       a.x + (b.x - a.x) * t + (a.nx + (b.nx - a.nx) * t) * off,
-      a.y + (b.y - a.y) * t + lift,
+      RoadNetwork.heightOn(seg, t) + lift,
       a.z + (b.z - a.z) * t + (a.nz + (b.nz - a.nz) * t) * off,
     ];
     out.quad(p(t0, to), p(t0, from), p(t1, from), p(t1, to), [0, 1, 0], color);

@@ -1,0 +1,39 @@
+{
+  "thresholds": [25, 100, 250, 450, 700, 1000],
+  "cooldowns": [20, 35, 50, 70, 95, null],
+  "crimes": {
+    "carjack": { "points": 25 },
+    "assault": { "points": 12, "every": 1.5 },
+    "hitPed": { "points": 25, "every": 0.6 },
+    "murder": { "points": 45 },
+    "gunfire": { "points": 12, "every": 4, "loud": 90 },
+    "explosion": { "points": 60, "every": 1.5, "loud": 170 },
+    "ramPolice": { "points": 15, "every": 2 },
+    "copHurt": { "points": 35, "every": 1.5, "loud": 60 },
+    "copKilled": { "points": 90, "loud": 80 }
+  },
+  "witness": { "range": 34, "callTime": 4, "escape": 95, "scareRange": 3 },
+  "sight": { "foot": 65, "car": 85, "chopper": 130, "searchScale": 0.7, "patrolCone": 1.1 },
+  "bustTime": 1.3,
+  "force": [
+    { "police_cruiser": 2 },
+    { "police_cruiser": 4 },
+    { "police_cruiser": 4, "chopper": 1, "roadblocks": true },
+    { "police_cruiser": 2, "bearcat": 2, "chopper": 1, "roadblocks": true },
+    { "police_cruiser": 1, "bearcat": 1, "fed_suv": 3, "chopper": 2, "roadblocks": true },
+    { "police_cruiser": 2, "bearcat": 2, "fed_suv": 4, "chopper": 2, "roadblocks": true }
+  ],
+  "dispatchEvery": 2.2,
+  "roadblock": { "ahead": 150, "warning": 5, "every": [22, 34] },
+  "units": {
+    "police_cruiser": { "role": "cop", "crew": 2 },
+    "bearcat": { "role": "swat", "crew": 4 },
+    "fed_suv": { "role": "fed", "crew": 3 }
+  },
+  "roles": {
+    "cop":  { "health": 90,  "run": 5.7, "range": 30, "keep": 11, "rate": [0.7, 1.3], "damage": 6,  "accuracy": 0.5,  "weapon": "pistol" },
+    "swat": { "health": 170, "run": 5,   "range": 48, "keep": 17, "rate": [0.22, 0.5], "damage": 5, "accuracy": 0.42, "weapon": "rifle" },
+    "fed":  { "health": 210, "run": 5.9, "range": 50, "keep": 15, "rate": [0.2, 0.45], "damage": 6, "accuracy": 0.46, "weapon": "rifle" }
+  },
+  "chopper": { "health": 260, "height": 27, "orbit": 17, "gunFrom": 5, "rate": 0.5, "damage": 5, "accuracy": 0.3 }
+}

@@ -1,9 +1,10 @@
 // A capped crowd of walkers on the road graph's walkways. The whole crowd is drawn with one
-// InstancedMesh per body part, whatever its size.
+// InstancedMesh per body part, whatever its size. Police and angry drivers are people too: anyone with a
+// brain(person, dt) function is steered by it instead of strolling.
 import * as THREE from 'three';
 import { circleVsBox } from '../core/Collision.js';
 
-const MAX = 32;
+const MAX = 64;
 const RECYCLE = 150;
 const HIP = 0.86;
 const LIMBS = [
@@ -28,6 +29,8 @@ const tint = new THREE.Color();
 export class PedestrianPool {
   constructor({ scene, assets, world, graph, bubble, colliders, vehicles, config }) {
     Object.assign(this, { world, graph, bubble, colliders, vehicles, config });
+    this.onHit = null; // (person, vehicle, killed) => void
+    this.marks = null; // Focus Mode: { colorOf(person), add(part, matrix, color) }
     this.people = [];
     this.cap = 0;
     this.timer = 0;
@@ -42,6 +45,18 @@ export class PedestrianPool {
       scene.add(mesh);
       this.meshes[part.name] = mesh;
     }
+    for (const gun of ['pistol', 'rifle']) {
+      const [part] = assets.getInstanceParts(`weapon_${gun}`);
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
+      mesh.frustumCulled = false;
+      mesh.count = 0;
+      scene.add(mesh);
+      this.meshes[gun] = mesh;
+    }
+  }
+
+  get civilians() {
+    return this.people.reduce((n, o) => n + (o.role === 'civ' ? 1 : 0), 0);
   }
 
   // --- Spawning --------------------------------------------------------------
@@ -49,7 +64,7 @@ export class PedestrianPool {
   create(x, y, z, yaw, extra) {
     if (this.people.length >= MAX) return null;
     const district = this.world.getDistrictAt(x, z)?.id ?? 'driftwood';
-    const outfit = this.config.outfits[district];
+    const outfit = extra.outfit ?? this.config.outfits[district];
     const skin = pick(this.config.skins);
     const shirt = pick(outfit.shirts);
     const pants = pick(outfit.pants);
@@ -62,6 +77,7 @@ export class PedestrianPool {
       alert: dull + Math.random() * (sharp - dull), // Seconds of warning this person makes use of.
       x, y, z, yaw, vx: 0, vy: 0, vz: 0, pitch: 0, spin: 0, state: 'walk', timer: 0, phase: Math.random() * 6,
       pace: slow + Math.random() * (fast - slow), speed: 0, path: null, i: 0, dir: 1, drift: (Math.random() - 0.5) * 0.8,
+      role: 'civ', health: this.config.health, dead: false, gone: false, brain: null, gun: null, aim: false, angry: false, call: null,
       colors: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, new THREE.Color(v)])), ...extra,
     };
     this.people.push(person);
@@ -85,34 +101,52 @@ export class PedestrianPool {
   }
 
   prime(view) {
-    for (let k = 0; k < this.cap * 20 && this.people.length < this.cap; k++) this.spawn(view, 8, true);
+    for (let k = 0; k < this.cap * 20 && this.civilians < this.cap; k++) this.spawn(view, 8, true);
   }
 
   clear() {
+    for (const o of this.people) o.gone = true;
     this.people.length = 0;
   }
 
-  // Throws a driver out of a car. Half of them stumble before running.
-  eject(vehicle, fromX, fromZ) {
+  // Throws a driver out of a car, on the side away from (fromX, fromZ). A shoved driver comes out
+  // on the near side instead, always goes down first, and may get up angry.
+  eject(vehicle, fromX, fromZ, shoved = false) {
     const { physics: p } = vehicle;
     const c = Math.cos(p.yaw);
     const s = Math.sin(p.yaw);
     // Leave on the side away from whoever opened the door.
-    const side = (fromX - p.x) * c - (fromZ - p.z) * s > 0 ? -1 : 1;
-    const off = (p.spec.halfWidth + 0.6) * side;
-    const x = p.x + c * off;
-    const z = p.z - s * off;
-    if (this.people.length >= MAX) this.people.shift();
+    const away = (fromX - p.x) * c - (fromZ - p.z) * s > 0 ? -1 : 1;
+    // A shoved driver is hauled out through the same door, past whoever is pulling, and lands behind them.
+    const side = shoved ? -away : away;
+    const off = (p.spec.halfWidth + (shoved ? 1 : 0.6)) * side;
+    const back = shoved ? -1 : 0;
+    const x = p.x + c * off + s * back;
+    const z = p.z - s * off + c * back;
+    this.makeRoom();
     const person = this.create(x, p.y, z, Math.atan2(c * side, -s * side), {});
-    if (Math.random() < 0.5) this.launch(person, c * side * 2.2, 2, -s * side * 2.2, 1.4);
+    if (shoved) {
+      person.angry = Math.random() < this.config.aggressive;
+      this.launch(person, c * side * 3.4 - s * 1.5, 2.6, -s * side * 3.4 - c * 1.5, 0.7);
+    } else if (Math.random() < 0.5) this.launch(person, c * side * 2.2, 2, -s * side * 2.2, 1.4);
     else this.flee(person, p.x, p.z, 7);
+    return person;
+  }
+
+  // Drops one stroller when the crowd is full, so someone important can appear.
+  makeRoom() {
+    if (this.people.length < MAX) return;
+    const i = this.people.findIndex((o) => o.role === 'civ');
+    const [gone] = this.people.splice(Math.max(0, i), 1);
+    gone.gone = true;
   }
 
   // --- Reactions -------------------------------------------------------------
 
   flee(o, x, z, time = 5) {
-    if (o.state === 'down') return;
+    if (o.state === 'down' || o.brain) return;
     o.state = 'flee';
+    o.call = null;
     o.timer = time;
     o.heading = Math.atan2(o.x - x, o.z - z) + (Math.random() - 0.5) * 0.7;
   }
@@ -126,13 +160,34 @@ export class PedestrianPool {
     Object.assign(o, { state: 'down', vx, vy, vz, timer: rest, spin: 3 + Math.hypot(vx, vz) * 0.5, recover: rest < 2, landed: false });
   }
 
-  blast(x, z, radius, power) {
+  // Returns how many people it killed.
+  blast(x, z, { radius, push, hurt }) {
+    let killed = 0;
     for (const o of this.people) {
       const d = Math.hypot(o.x - x, o.z - z) || 1;
-      if (d > radius) continue;
-      const k = (power * (1 - (d / radius) * 0.6)) / d;
-      this.launch(o, (o.x - x) * k, 5 + Math.random() * 3, (o.z - z) * k);
+      if (d > radius || o.dead) continue;
+      const near = 1 - (d / radius) * 0.6;
+      o.health -= hurt * near;
+      o.dead = o.health <= 0;
+      if (o.dead) killed++;
+      const k = (push * near) / d;
+      this.launch(o, (o.x - x) * k, 6 + Math.random() * 3, (o.z - z) * k, o.dead ? undefined : 1.6);
     }
+    return killed;
+  }
+
+  // Bullets and blows. (dx, dz) is the unit direction of the hit. Returns true if it was fatal.
+  hurt(o, amount, dx, dz, push) {
+    if (o.dead) return false;
+    o.health -= amount;
+    o.call = null;
+    if (o.health > 0) {
+      if (o.role === 'civ' && !o.angry) this.flee(o, o.x - dx, o.z - dz, 6);
+      return false;
+    }
+    o.dead = true;
+    this.launch(o, dx * push, 2.4, dz * push);
+    return true;
   }
 
   // --- Update ----------------------------------------------------------------
@@ -149,7 +204,9 @@ export class PedestrianPool {
       o.pz = o.z;
       if (o.state === 'down') this.tumble(o, dt);
       else {
-        if (o.state === 'walk') this.walk(o, dt);
+        if (o.brain) o.brain(o, dt);
+        else if (o.state === 'walk') this.walk(o, dt);
+        else if (o.state === 'call') this.phone(o, dt);
         else this.run(o, dt);
         this.checkVehicles(o);
       }
@@ -157,15 +214,19 @@ export class PedestrianPool {
   }
 
   manage(view) {
+    let { civilians } = this;
     this.people = this.people.filter((o) => {
       const dx = o.x - view.x;
       const dz = o.z - view.z;
       const d = Math.hypot(dx, dz);
       const hidden = dx * view.dirX + dz * view.dirZ < 0 && d > 25;
-      if (d > RECYCLE || !this.bubble.isActive(o.x, o.z) || o.gone) return false;
-      return !(hidden && (this.people.length > this.cap || !o.path));
+      const idle = hidden && !o.brain && !o.call && (o.role !== 'civ' || civilians > this.cap || !o.path);
+      if (d <= RECYCLE && this.bubble.isActive(o.x, o.z) && !o.gone && !idle) return true;
+      if (o.role === 'civ') civilians--;
+      o.gone = true;
+      return false;
     });
-    for (let k = 0; k < 5 && this.people.length < this.cap; k++) this.spawn(view, 35, false);
+    for (let k = 0; k < 5 && this.civilians < this.cap; k++) this.spawn(view, 35, false);
   }
 
   walk(o, dt) {
@@ -190,15 +251,44 @@ export class PedestrianPool {
     o.timer -= dt;
     this.advance(o, o.heading, this.config.run, 9, dt);
     // Turn away from walls and water instead of running on the spot.
+    if (this.bump(o)) o.heading += angleTo(o.heading, Math.atan2(hit.nx, hit.nz)) * 0.2;
+    if (this.world.getTerrainHeightAt(o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3) < -0.9 && o.y < 0.3) o.heading += 12 * dt;
+    if (o.timer <= 0) this.rejoin(o);
+  }
+
+  // Pushes a person out of walls. Returns true on contact.
+  bump(o) {
+    let touched = false;
     this.colliders.query(o.x, o.z, 1, nearby);
     for (const b of nearby) {
       if (b.soft || b.y0 > o.y + 1.5 || b.y1 < o.y + 0.5 || !circleVsBox(o.x, o.z, 0.4, b, hit)) continue;
       o.x += hit.nx * hit.depth;
       o.z += hit.nz * hit.depth;
-      o.heading += angleTo(o.heading, Math.atan2(hit.nx, hit.nz)) * 0.2;
+      touched = true;
     }
-    if (this.world.getTerrainHeightAt(o.x + Math.sin(o.heading) * 3, o.z + Math.cos(o.heading) * 3) < -0.9 && o.y < 0.3) o.heading += 12 * dt;
-    if (o.timer <= 0) this.rejoin(o);
+    return touched;
+  }
+
+  // Runs toward a point, slipping around whatever is in the way. For brains.
+  moveTo(o, x, z, speed, dt) {
+    let heading = Math.atan2(x - o.x, z - o.z);
+    o.detour = Math.max(0, (o.detour ?? 0) - dt);
+    if (o.detour > 0) heading += o.detourSide * 1.3;
+    const ahead = this.world.getTerrainHeightAt(o.x + Math.sin(heading) * 2, o.z + Math.cos(heading) * 2);
+    const wet = ahead < this.world.waterLevel + 0.2 && o.y < 0.5
+      && this.world.getGroundHeightAt(o.x + Math.sin(heading) * 2, o.z + Math.cos(heading) * 2, o.y + 0.5) < this.world.waterLevel;
+    this.advance(o, heading, wet ? 0 : speed, 10, dt);
+    if (this.bump(o) && o.detour <= 0) {
+      o.detour = 0.7;
+      const side = Math.sin(heading) * hit.nz - Math.cos(heading) * hit.nx;
+      o.detourSide = Math.abs(side) < 0.2 ? (Math.random() < 0.5 ? 1 : -1) : -Math.sign(side);
+    }
+  }
+
+  // Stands still on the phone. Witnesses.js owns the call itself.
+  phone(o, dt) {
+    if (!o.call) o.state = 'walk';
+    this.advance(o, o.yaw, 0, 1, dt);
   }
 
   advance(o, heading, speed, turn, dt) {
@@ -232,16 +322,23 @@ export class PedestrianPool {
       const speed = Math.hypot(p.vx, p.vz);
       if (circleVsBox(o.x, o.z, 0.3, p.box, hit)) {
         const into = p.vx * hit.nx + p.vz * hit.nz;
-        if (into > this.config.knockdownSpeed) {
-          this.launch(o, p.vx * 0.65 + hit.nx * 2, 3 + speed * 0.14, p.vz * 0.65 + hit.nz * 2);
-          this.onHit?.(o, v);
+        const friendly = o.role !== 'civ' && v.spec.police; // Officers brush past their own cars.
+        if (into > this.config.knockdownSpeed && !friendly) {
+          // Faster than the car and well off its line, so nobody rides along on the bumper.
+          const side = ((o.x - p.x) * p.box.c - (o.z - p.z) * p.box.s) < 0 ? -1 : 1;
+          const out = side * (2 + speed * 0.12);
+          o.health -= speed * 5;
+          o.dead = o.health <= 0;
+          this.launch(o, p.vx * 1.15 + hit.nx * 2.5 + p.box.c * out, 4.5 + speed * 0.17,
+            p.vz * 1.15 + hit.nz * 2.5 - p.box.s * out, o.dead ? undefined : 1.5);
+          this.onHit?.(o, v, o.dead);
           return;
         }
         o.x += hit.nx * hit.depth;
         o.z += hit.nz * hit.depth;
       }
       // Dive aside from anything fast that is not calmly following its lane.
-      if (speed < 4 || v.driver?.onRails || o.state === 'flee') continue;
+      if (speed < 4 || v.driver?.onRails || o.state === 'flee' || o.brain) continue;
       const ahead = (dx * p.vx + dz * p.vz) / speed;
       const side = (dx * p.vz - dz * p.vx) / speed;
       if (ahead > 0 && ahead < speed * o.alert + 2 && Math.abs(side) < 3) {
@@ -292,7 +389,8 @@ export class PedestrianPool {
     if (o.recover) {
       o.pitch = 0;
       o.state = 'walk';
-      this.flee(o, o.x - o.vx, o.z - o.vz, 6);
+      if (o.angry) this.onAngry?.(o);
+      if (!o.brain) this.flee(o, o.x - o.vx, o.z - o.vz, 6);
     } else o.gone = true;
   }
 
@@ -300,19 +398,28 @@ export class PedestrianPool {
 
   render(alpha, dt) {
     const { meshes } = this;
-    const count = { torso: 0, head: 0, arm: 0, thigh: 0, shin: 0 };
+    const count = { torso: 0, head: 0, arm: 0, thigh: 0, shin: 0, pistol: 0, rifle: 0 };
+    const { marks } = this;
+    let mark = null;
     const place = (part, m, person) => {
       const i = count[part]++;
       meshes[part].setMatrixAt(i, m);
-      meshes[part].setColorAt(i, person.colors[part]);
+      if (person) meshes[part].setColorAt(i, person.colors[part]);
+      if (mark && person) marks.add(part, m, mark);
     };
     const attach = (x, y, z, angle, parent) => {
       euler.set(angle, 0, 0);
       joint.compose(position.set(x, y, z), quat.setFromEuler(euler), one);
       return limb.multiplyMatrices(parent, joint);
     };
+    // Hands sit at the end of the arm, with the barrel running on past the fingers.
+    const attachGun = (arm) => {
+      knee.copy(arm);
+      return attach(0, -0.58, 0, Math.PI / 2, knee);
+    };
     for (const o of this.people) {
       const down = o.state === 'down';
+      mark = marks && !o.dead ? marks.colorOf(o) : null;
       o.phase += (down ? 9 : o.speed * 2.6) * dt;
       const swing = down ? (o.landed ? 0.25 : Math.sin(o.phase)) : Math.sin(o.phase) * Math.min(0.95, 0.12 + o.speed * 0.2);
       // Tumbles turn about the waist, and lie at body thickness above the road.
@@ -325,9 +432,15 @@ export class PedestrianPool {
       place('torso', attach(0, 0, 0, down ? 0 : o.speed * 0.025, root), o);
       place('head', attach(0, 0.55, 0, 0, root), o);
       for (const [part, side, y, x] of LIMBS) {
-        const angle = part === 'arm' ? swing * side * 0.9 : -swing * side;
+        let angle = part === 'arm' ? swing * side * 0.9 : -swing * side;
+        if (part === 'arm' && !down) {
+          if (o.aim) angle = -1.5;
+          else if (o.state === 'call' && side < 0) angle = -2.5;
+          else if (o.punch > 0) angle = side < 0 ? -1.6 : -0.6;
+        }
         const m = attach(x, y - HIP, 0, angle, root);
         place(part, m, o);
+        if (part === 'arm' && side < 0 && o.gun && !down) place(o.gun, attachGun(m), null);
         if (part !== 'thigh') continue;
         knee.copy(m);
         const bend = Math.max(0, Math.cos(o.phase) * side) * Math.min(1, o.speed * 0.25) + (down ? 0.3 : 0.05);
@@ -338,7 +451,7 @@ export class PedestrianPool {
       mesh.count = count[name];
       mesh.visible = count[name] > 0;
       mesh.instanceMatrix.needsUpdate = true;
-      mesh.instanceColor.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
   }
 }

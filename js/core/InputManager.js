@@ -3,7 +3,9 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'space', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyF: 'use', KeyR: 'reset',
+  Space: 'space', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyF: 'use', KeyG: 'reset',
+  KeyR: 'reload', KeyQ: 'wheel', KeyE: 'focus', Tab: 'focus', KeyC: 'crouch', KeyM: 'map',
+  Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6', Digit7: 'slot7', Digit8: 'slot8',
 };
 const DEAD_ZONE = 0.12;
 
@@ -65,10 +67,16 @@ export class InputManager {
 
   bindLook(canvas) {
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && this.mouseDown(e, canvas)) return;
       canvas.setPointerCapture(e.pointerId);
       this.lookPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     });
     canvas.addEventListener('pointermove', (e) => {
+      if (document.pointerLockElement === canvas) {
+        this.look.x += e.movementX * 0.0024;
+        this.look.y += e.movementY * 0.0018;
+        return;
+      }
       const last = this.lookPointers.get(e.pointerId);
       if (!last) return;
       const rate = e.pointerType === 'mouse' ? 0.0045 : 0.0065;
@@ -78,9 +86,35 @@ export class InputManager {
       last.y = e.clientY;
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      canvas.addEventListener(type, (e) => this.lookPointers.delete(e.pointerId));
+      canvas.addEventListener(type, (e) => {
+        this.lookPointers.delete(e.pointerId);
+        if (e.pointerType === 'mouse') this.held.delete('fire');
+      });
     }
   }
+
+  // Desktop: the first click captures the mouse. After that, left fires and right aims.
+  // Returns true when the click needs no drag-to-look. Without capture, dragging still looks around.
+  mouseDown(e, canvas) {
+    if (e.button === 2) {
+      this.pressed.add('ads');
+      return true;
+    }
+    if (e.button !== 0) return true;
+    if (document.pointerLockElement === canvas || this.noLock) {
+      this.held.add('fire');
+      return !this.noLock;
+    }
+    // Older browsers return nothing. Newer ones reject if the browser refuses.
+    Promise.resolve(canvas.requestPointerLock?.()).catch(() => { this.noLock = true; });
+    return false;
+  }
+
+  releaseMouse() {
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
+  get firing() { return this.held.has('fire'); }
 
   bindButton(el, action) {
     this.track(el, () => {
@@ -90,6 +124,18 @@ export class InputManager {
     }, () => {}, () => {
       el.classList.remove('down');
       this.held.delete(action);
+    });
+  }
+
+  // Lets a button double as a look area: dragging the thumb while it is held turns the view.
+  bindLookPad(el) {
+    let last = null;
+    el.addEventListener('pointerdown', (e) => { last = { x: e.clientX, y: e.clientY }; });
+    el.addEventListener('pointermove', (e) => {
+      if (!last || !el.classList.contains('down')) return;
+      this.look.x += (e.clientX - last.x) * 0.0065;
+      this.look.y += (e.clientY - last.y) * 0.00455;
+      last = { x: e.clientX, y: e.clientY };
     });
   }
 

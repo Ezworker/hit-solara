@@ -85,6 +85,42 @@ function lights(w, y, front, rear, x) {
 const lampLeft = (y, front, x) => (w) => w.box(x, y, front, 0.34, 0.2, 0.08, '#fff3cf');
 const chrome = (z, y, width) => (w) => w.box(0, y, z, width, 0.14, 0.16, '#b9bdc2');
 
+// Boxy armoured truck shared by the SWAT van and the federal SUV.
+function armoured({ body, trim, length, width, base, roof, nose, stripe, bar }) {
+  const half = length / 2;
+  const belt = base + (roof - base) * 0.48;
+  const cabin = length - nose;
+  const back = -half + cabin / 2;
+  return {
+    shell(w) {
+      w.box(0, base - 0.12, 0, width * 0.96, 0.24, length * 0.98, trim, { bottom: true });
+      w.box(0, base, 0, width, belt - base - 0.06, length, body, { taper: 0.97, taperZ: 0.99 });
+      w.box(0, belt - 0.06, half - nose / 2, width * 0.8, 0.04, nose * 0.8, '#0c0d0f');
+      w.box(0, belt - 0.06, back, width * 0.97, roof - belt, cabin, body, { taper: 0.86, taperZ: 0.93 });
+      w.box(0, belt + 0.1, back, width * 0.985, (roof - belt) * 0.42, cabin * 0.8, '#1a242c', { taper: 0.93 });
+      w.box(0, belt + 0.1, half - nose - 0.02, width * 0.78, (roof - belt) * 0.46, 0.08, '#1a242c');
+      for (const x of [-width / 2, width / 2]) w.box(x, base + 0.12, 0, 0.03, 0.14, length * 0.7, stripe);
+      for (const x of [-0.45, 0.45]) w.box(x, base - 0.05, half + 0.06, 0.12, 0.6, 0.12, '#3b3e43');
+      w.box(0, base + 0.42, half + 0.08, 1.3, 0.1, 0.1, '#3b3e43');
+      if (bar) {
+        w.box(0.4, roof - 0.08, 0.5, 0.6, 0.14, 0.28, '#d7281f');
+        w.box(-0.4, roof - 0.08, 0.5, 0.6, 0.14, 0.28, '#2357d8');
+        w.box(0, roof - 0.08, -0.9, 0.9, 0.22, 0.9, trim);
+      } else {
+        w.box(0.3, base + 0.3, half + 0.02, 0.26, 0.08, 0.04, '#d7281f');
+        w.box(-0.3, base + 0.3, half + 0.02, 0.26, 0.08, 0.04, '#2357d8');
+      }
+      lights(w, base + 0.18, half, -half, width * 0.36);
+    },
+    hood: (w) => w.box(0, belt - 0.05, half - nose / 2, width * 0.94, 0.09, nose * 0.96, body, { taper: 0.95 }),
+    bumper_F: chrome(half + 0.08, base - 0.08, width * 0.95),
+    bumper_R: chrome(-half - 0.06, base - 0.08, width * 0.95),
+    lamp_L: lampLeft(base + 0.18, half, width * 0.36),
+    scuffs: flankMarks(width / 2 + 0.01, base + 0.2, '#55585c', [[1, 0.1, 1.2, 0.05], [-0.9, 0.08, 0.9, 0.2]]),
+    dents: flankMarks(width / 2 + 0.015, base + 0.1, '#0b0c0d', [[0.2, 0.26, 1, 0.02], [-1.6, 0.22, 0.9, 0.05]]),
+  };
+}
+
 const MODELS = {
   muscle_car: (m, specs, { damaged }) => {
     const yellow = '#f2b90f';
@@ -284,6 +320,140 @@ const MODELS = {
     w.box(0, 0.05, 0, 0.3, 0.28, 0.3, '#f26a1f', { taper: 0.72 });
     w.box(0, 0.33, 0, 0.216, 0.14, 0.216, '#f6f3ec', { taper: 0.76 });
     w.box(0, 0.47, 0, 0.164, 0.2, 0.164, '#f26a1f', { taper: 0.4 });
+  }),
+
+  police_cruiser: (m, specs, { damaged }) => {
+    const black = '#1a1c20';
+    const white = '#eef0f1';
+    return car(m, specs.police_cruiser, '#8f949a', damaged, {
+      shell(w) {
+        w.box(0, 0.28, 0, 1.8, 0.28, 4.6, '#15171a', { bottom: true });
+        w.box(0, 0.42, 1.55, 1.88, 0.44, 1.5, black, { taper: 0.95 });
+        w.box(0, 0.42, -0.2, 1.9, 0.46, 2.02, white, { taper: 0.96, taperZ: 1 });
+        w.box(0, 0.42, -1.75, 1.88, 0.46, 1.1, black, { taper: 0.95 });
+        w.box(0, 0.86, 1.6, 1.4, 0.03, 1.1, '#26282b');
+        w.box(0, 0.87, -0.25, 1.66, 0.5, 2.5, GLASS, { taper: 0.82, taperZ: 0.66 });
+        w.box(0, 1.36, -0.25, 1.38, 0.07, 1.68, white);
+        w.box(0, 1.43, -0.2, 1.2, 0.05, 0.3, '#2b2e33');
+        w.box(0.36, 1.48, -0.2, 0.5, 0.13, 0.26, '#d7281f');
+        w.box(-0.36, 1.48, -0.2, 0.5, 0.13, 0.26, '#2357d8');
+        for (const x of [-0.955, 0.955]) w.box(x, 0.55, -0.1, 0.02, 0.18, 1.1, '#23344f');
+        // Steel pushbar.
+        for (const x of [-0.4, 0.4]) w.box(x, 0.3, 2.44, 0.1, 0.5, 0.1, '#3b3e43');
+        w.box(0, 0.62, 2.46, 1, 0.1, 0.08, '#3b3e43');
+        lights(w, 0.64, 2.29, -2.29, 0.68);
+      },
+      hood: (w) => w.box(0, 0.86, 1.6, 1.78, 0.08, 1.3, black, { taper: 0.95 }),
+      bumper_F: chrome(2.36, 0.32, 1.7),
+      bumper_R: chrome(-2.34, 0.34, 1.76),
+      lamp_L: lampLeft(0.64, 2.29, 0.68),
+      scuffs: flankMarks(0.96, 0.5, '#5a5a58', [[0.8, 0.1, 1.2, 0.05], [-0.7, 0.07, 0.8, 0.16]]),
+      dents: flankMarks(0.965, 0.44, '#2f2f2e', [[0.1, 0.24, 1, 0.02], [-1.5, 0.2, 0.8, 0.06], [1.5, 0.28, 0.7, 0]]),
+    }, [0.87, 1.0]);
+  },
+
+  bearcat: (m, specs, { damaged }) => car(m, specs.bearcat, '#3a3d41', damaged, armoured({
+    body: '#2a2d31', trim: '#1b1d20', length: 5.6, width: 2.3, base: 0.62, roof: 2.5, nose: 1.5, stripe: '#5b6168', bar: true,
+  }), [1.42, 1.35]),
+
+  fed_suv: (m, specs, { damaged }) => car(m, specs.fed_suv, '#6b7076', damaged, armoured({
+    body: '#14161a', trim: '#0d0e10', length: 5, width: 2.02, base: 0.42, roof: 1.86, nose: 1.4, stripe: '#23262b', bar: false,
+  }), [1.12, 1.15]),
+
+  // Nose points along +Z. main_rotor and tail_rotor spin.
+  helicopter: (m) => {
+    const navy = '#1b2c4c';
+    const root = new THREE.Group();
+    root.add(part(m, 'shell', (w) => {
+      w.box(0, 0.5, 0.6, 2, 1.7, 3.4, navy, { taper: 0.8, taperZ: 0.75, bottom: true });
+      w.box(0, 0.9, 1.9, 1.7, 1, 1.2, GLASS, { taper: 0.7, taperZ: 0.6, bottom: true });
+      w.box(0, 1.3, -3, 0.5, 0.5, 5, navy, { taper: 0.8, bottom: true });
+      w.box(0, 1.5, -5.4, 0.14, 1.6, 0.8, '#e6e9ec', { taperZ: 0.6 });
+      w.box(0, 1.1, 0.4, 2.04, 0.18, 2.6, '#e6e9ec');
+      for (const x of [-0.95, 0.95]) {
+        w.box(x, 0, 0.5, 0.12, 0.12, 3.8, '#2b2e33', { bottom: true });
+        for (const z of [-0.4, 1.4]) w.box(x, 0.1, z, 0.08, 0.5, 0.08, '#2b2e33');
+      }
+      w.box(0, 2.1, 0.2, 0.3, 0.5, 0.3, '#2b2e33');
+      w.box(0, 0.2, 2, 0.5, 0.4, 0.5, '#fff3c4', { bottom: true });
+    }));
+    root.add(pivot('main_rotor', 0, 2.62, 0.2, part(m, 'blades', (w) => {
+      w.box(0, 0, 0, 0.22, 0.05, 9.4, '#23262b', { bottom: true });
+      w.box(0, 0, 0, 9.4, 0.05, 0.22, '#23262b', { bottom: true });
+    })));
+    root.add(pivot('tail_rotor', 0.2, 2.2, -5.5, part(m, 'tail_blades', (w) => {
+      w.box(0, -0.8, 0, 0.05, 1.6, 0.14, '#23262b');
+    })));
+    return root;
+  },
+
+  car_door: (m) => part(m, 'car_door', (w) => {
+    // Hinge at the origin, door reaching back along -Z.
+    w.box(0, 0, -0.55, 0.08, 0.44, 1.1, '#3b3e43', { bottom: true });
+    w.box(0, 0.44, -0.55, 0.05, 0.4, 0.9, GLASS);
+  }),
+
+  spike_strip: (m) => part(m, 'spike_strip', (w) => {
+    w.box(0, 0, 0, 14, 0.05, 0.7, '#22252a');
+    for (let i = 0; i < 28; i++) w.box(-6.75 + i * 0.5, 0.05, i % 2 ? 0.16 : -0.16, 0.1, 0.16, 0.1, '#c9ced3', { taper: 0.1 });
+    for (const x of [-6.9, 6.9]) w.box(x, 0, 0, 0.3, 0.2, 0.8, '#f0a51e');
+  }),
+
+  safe: (m) => part(m, 'safe', (w) => {
+    w.box(0, 0, 0, 0.9, 1.1, 0.8, '#4a4f55');
+    w.box(0, 0.08, 0.41, 0.76, 0.94, 0.04, '#6b727a');
+    w.box(0.18, 0.5, 0.45, 0.2, 0.2, 0.06, '#d8b04a');
+    w.box(-0.24, 0.42, 0.45, 0.06, 0.3, 0.06, '#c9ced3');
+  }),
+
+  // Weapons: grip at the origin, barrel along +Z.
+  weapon_wrench: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.02, 0.2, 0.04, 0.05, 0.42, '#9aa1a8');
+    w.box(0, -0.05, 0.44, 0.05, 0.12, 0.1, '#b9bfc5');
+  }),
+  weapon_baton: (m) => part(m, 'weapon', (w) => w.box(0, -0.02, 0.24, 0.045, 0.045, 0.62, '#1b1d20')),
+  weapon_pistol: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.12, 0, 0.045, 0.14, 0.07, '#24262a');
+    w.box(0, 0.01, 0.07, 0.05, 0.07, 0.24, '#3b3e43');
+  }),
+  weapon_revolver: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.12, -0.01, 0.045, 0.14, 0.07, '#7a4a2c');
+    w.box(0, 0, 0.04, 0.075, 0.08, 0.1, '#9aa1a8');
+    w.box(0, 0.03, 0.17, 0.04, 0.045, 0.18, '#aab0b6');
+  }),
+  weapon_shotgun: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.08, -0.22, 0.05, 0.12, 0.3, '#6b4a30');
+    w.box(0, -0.01, 0.06, 0.06, 0.09, 0.3, '#2b2e33');
+    w.box(0, 0.03, 0.42, 0.04, 0.04, 0.5, '#33363b');
+    w.box(0, -0.03, 0.38, 0.06, 0.05, 0.22, '#6b4a30');
+  }),
+  weapon_smg: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.22, 0.05, 0.04, 0.22, 0.06, '#1f2125');
+    w.box(0, 0, 0.08, 0.06, 0.09, 0.34, '#2f3237');
+    w.box(0, 0.02, -0.2, 0.03, 0.03, 0.22, '#2f3237');
+    w.box(0, 0.03, 0.3, 0.03, 0.03, 0.12, '#1b1d20');
+  }),
+  weapon_rifle: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.06, -0.24, 0.05, 0.12, 0.24, '#2b2e33');
+    w.box(0, 0, 0.08, 0.06, 0.09, 0.42, '#34373c');
+    w.box(0, -0.18, 0.12, 0.04, 0.18, 0.08, '#24262a');
+    w.box(0, 0.03, 0.46, 0.03, 0.03, 0.36, '#1b1d20');
+    w.box(0, 0.09, 0.06, 0.04, 0.05, 0.12, '#1b1d20');
+  }),
+  weapon_sniper: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.08, -0.26, 0.05, 0.13, 0.32, '#4d5a42');
+    w.box(0, 0, 0.12, 0.06, 0.08, 0.5, '#4d5a42');
+    w.box(0, 0.03, 0.66, 0.03, 0.03, 0.62, '#1b1d20');
+    w.box(0, 0.1, 0.06, 0.05, 0.06, 0.3, '#1b1d20');
+  }),
+  weapon_grenade: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.06, 0, 0.11, 0.13, 0.11, '#4f6136', { taper: 0.8, bottom: true });
+    w.box(0, 0.07, 0, 0.05, 0.05, 0.05, '#b9bfc5');
+  }),
+  weapon_c4: (m) => part(m, 'weapon', (w) => {
+    w.box(0, -0.05, 0, 0.3, 0.1, 0.2, '#b79f72', { bottom: true });
+    w.box(0, 0.05, 0, 0.12, 0.04, 0.1, '#24262a');
+    w.box(0.03, 0.09, 0, 0.03, 0.02, 0.03, '#ff3b2f');
   }),
 
   bumper: (m) => part(m, 'bumper', chrome(0, 0, 1.85)),

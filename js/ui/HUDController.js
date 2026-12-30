@@ -1,19 +1,29 @@
-// Builds the touch HUD and swaps it between on-foot and driving layouts.
-const STEER_KEY = 'hitSolara.steerMode';
-const QUALITY_KEY = 'hitSolara.graphics';
-const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 6 12l10 8z"/></svg>';
+// Builds the touch HUD, binds its controls, and swaps it between on-foot and driving layouts.
+import { ICONS } from './icons.js';
+import { STATUS_MARKUP, StatusHud } from './StatusHud.js';
+import { WeaponWheel } from './WeaponWheel.js';
+
+const KEYS = { steer: 'hitSolara.steerMode', quality: 'hitSolara.graphics', banner: 'hitSolara.bannerPosition' };
+
+const pad = (id, icon, label, classes = 'round') => `<button id="btn-${id}" class="pad glass ${classes}" type="button" aria-label="${label}">${ICONS[icon]}<small>${label}</small></button>`;
 
 const MARKUP = `
+  ${STATUS_MARKUP}
   <div class="foot-only">
     <div id="move-stick" class="stick glass"><div class="knob"></div></div>
+    ${pad('crouch', 'crouch', 'Crouch')}
     <button id="btn-use" class="pad glass wide accent" type="button" hidden>ENTER</button>
-    <button id="btn-sprint" class="pad glass round" type="button">SPRINT</button>
-    <button id="btn-jump" class="pad glass round" type="button">JUMP</button>
+    ${pad('fire', 'fire', 'Fire', 'round big accent')}
+    ${pad('ads', 'aim', 'Aim')}
+    ${pad('sprint', 'sprint', 'Sprint')}
+    ${pad('jump', 'jump', 'Jump')}
+    ${pad('wheel', 'wheel', 'Weapons', 'round small')}
+    ${pad('reload', 'reload', 'Reload', 'round small')}
   </div>
   <div class="drive-only">
     <div class="steer-buttons">
-      <button id="btn-left" class="pad glass" type="button" aria-label="Steer left">${ARROW}</button>
-      <button id="btn-right" class="pad glass" type="button" aria-label="Steer right">${ARROW}</button>
+      <button id="btn-left" class="pad glass" type="button" aria-label="Steer left">${ICONS.arrow}</button>
+      <button id="btn-right" class="pad glass" type="button" aria-label="Steer right">${ICONS.arrow}</button>
     </div>
     <div id="steer-stick" class="stick glass"><div class="knob"></div></div>
     <div id="speedo" class="glass"><strong>0</strong><span>MPH</span></div>
@@ -21,25 +31,37 @@ const MARKUP = `
     <button id="btn-handbrake" class="pad glass round" type="button">HAND<br>BRAKE</button>
     <button id="btn-brake" class="pad glass pedal" type="button">BRAKE</button>
     <button id="btn-gas" class="pad glass pedal accent" type="button">GAS</button>
+    ${pad('driveby', 'fire', 'Fire', 'round accent')}
   </div>
-  <div id="district" class="glass" role="status"></div>
-  <div id="warning" class="glass" role="alert"></div>
-  <button id="fs-toggle" class="glass menu-toggle" type="button" aria-label="Fullscreen" aria-pressed="false">FS</button>
-  <button id="dev-toggle" class="glass menu-toggle" type="button" aria-expanded="false">DEV</button>
-  <button id="set-toggle" class="glass menu-toggle" type="button" aria-expanded="false">SET</button>
+  ${pad('focus', 'eye', 'Focus')}
+  <div id="wheel-root" hidden></div>
+  <div id="full-map" hidden><canvas></canvas><button class="glass" type="button">CLOSE</button><p>Tap to set a waypoint. Tap the pin to clear it.</p></div>
+  <button id="more-toggle" class="glass menu-toggle" type="button" aria-expanded="false" aria-label="Menu">≡</button>
+  <div id="more" hidden>
+    <button id="fs-toggle" class="glass menu-toggle" type="button" aria-label="Fullscreen" aria-pressed="false">FS</button>
+    <button id="dev-toggle" class="glass menu-toggle" type="button" aria-expanded="false">DEV</button>
+    <button id="set-toggle" class="glass menu-toggle" type="button" aria-expanded="false">SET</button>
+  </div>
   <section id="set-panel" class="glass menu" aria-label="Settings" hidden>
     <strong>Steering</strong>
-    <button type="button" data-steer="buttons">L/R Buttons</button>
-    <button type="button" data-steer="stick">Steer Joystick</button>
+    <div class="row"><button type="button" data-steer="buttons">L/R Buttons</button><button type="button" data-steer="stick">Steer Joystick</button></div>
     <strong>Graphics</strong>
     <div id="qualities" class="row"></div>
+    <strong>Subtitles and banners</strong>
+    <div class="row"><button type="button" data-banner="bottom">Bottom</button><button type="button" data-banner="top">Top</button></div>
   </section>
-  <section id="dev-panel" class="glass menu" aria-label="Dev teleport" hidden>
+  <section id="dev-panel" class="glass menu" aria-label="Dev tools" hidden>
     <strong>Teleport</strong>
-    <div id="teleports"></div>
-    <button id="btn-boat" type="button">Spawn boat (river)</button>
-    <button id="btn-reset" type="button">Reset / flip car</button>
+    <div id="teleports" class="grid"></div>
+    <strong>Test</strong>
+    <div id="dev-actions" class="grid"></div>
   </section>`;
+
+const BUTTONS = [
+  ['use', 'use'], ['exit', 'use'], ['jump', 'space'], ['sprint', 'sprintTap'], ['crouch', 'crouch'],
+  ['left', 'steerLeft'], ['right', 'steerRight'], ['gas', 'gas'], ['brake', 'brake'], ['handbrake', 'handbrake'],
+  ['fire', 'fire'], ['driveby', 'fire'], ['ads', 'ads'], ['reload', 'reload'], ['focus', 'focus'],
+];
 
 // Storage is blocked in some private modes. Settings then last for one visit.
 function load(key) {
@@ -56,62 +78,73 @@ function save(key, value) {
   } catch { /* See load(). */ }
 }
 
-export class HUDController {
-  constructor(root, input, districts, graphics, { onTeleport, onReset, onBoat, onQuality, onMessage }) {
+export class HUDController extends StatusHud {
+  // devActions: { label: handler } for the DEV menu.
+  constructor(root, input, { districts, graphics, slots, devActions, onTeleport, onQuality, onMessage }) {
+    root.innerHTML = MARKUP;
+    super(root);
     this.root = root;
     this.input = input;
-    root.innerHTML = MARKUP;
     const $ = (id) => document.getElementById(id);
-    this.el = {
-      use: $('btn-use'), sprint: $('btn-sprint'), speed: $('speedo').firstElementChild, unit: $('speedo').lastElementChild,
-      district: $('district'), warning: $('warning'),
-    };
-    this.shown = { speed: -1, use: null, sprint: false, warning: null };
+    Object.assign(this.el, {
+      use: $('btn-use'), sprint: $('btn-sprint'), crouch: $('btn-crouch'), ads: $('btn-ads'), eye: $('btn-focus'), reload: $('btn-reload'),
+      speed: $('speedo').firstElementChild, unit: $('speedo').lastElementChild,
+    });
+    this.flash = onMessage;
+    this.onWheel = () => {}; // Set by main.js, as are wheel.contents and wheel.onPick.
 
-    for (const [id, action] of [['btn-use', 'use'], ['btn-exit', 'use'], ['btn-jump', 'space'], ['btn-sprint', 'sprintTap'],
-      ['btn-left', 'steerLeft'], ['btn-right', 'steerRight'], ['btn-gas', 'gas'], ['btn-brake', 'brake'], ['btn-handbrake', 'handbrake']]) {
-      input.bindButton($(id), action);
-    }
+    for (const [id, action] of BUTTONS) input.bindButton($(`btn-${id}`), action);
+    // The thumb that fires can also steer the view.
+    for (const id of ['btn-fire', 'btn-driveby']) input.bindLookPad($(id));
     const move = $('move-stick');
     const steer = $('steer-stick');
     input.bindStick(move, move.firstElementChild, (x, y) => { input.stick.x = x; input.stick.y = y; });
     input.bindStick(steer, steer.firstElementChild, (x) => { input.wheel = -x; }, true);
 
+    this.wheel = new WeaponWheel($('wheel-root'), slots, { onPick: (slot) => this.onPick?.(slot), onToggle: (open) => this.onWheel(open) });
+    this.wheel.bindHold($('btn-wheel'));
+    this.wheel.bindHold($('weapon'));
+
+    $('more-toggle').addEventListener('click', () => {
+      const open = $('more').hidden;
+      $('more').hidden = !open;
+      $('more-toggle').setAttribute('aria-expanded', String(open));
+      if (!open) this.closeMenus();
+    });
+    this.menus = [];
     this.bindMenu($('set-toggle'), $('set-panel'));
     this.bindMenu($('dev-toggle'), $('dev-panel'));
-    for (const button of $('set-panel').querySelectorAll('[data-steer]')) {
-      button.addEventListener('click', () => this.setSteerMode(button.dataset.steer));
-    }
-    for (const { id, name } of districts) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = name;
-      button.addEventListener('click', () => { this.closeMenus(); onTeleport(id); });
-      $('teleports').append(button);
-    }
-    $('btn-reset').addEventListener('click', () => { this.closeMenus(); onReset(); });
-
-    $('btn-boat').addEventListener('click', () => { this.closeMenus(); onBoat(); });
     this.bindFullscreen($('fs-toggle'), onMessage);
 
-    const setQuality = (level) => {
-      for (const b of $('qualities').children) b.setAttribute('aria-pressed', String(b.dataset.level === level));
-      save(QUALITY_KEY, level);
-      onQuality(graphics.levels[level]);
-    };
-    for (const [level, { label }] of Object.entries(graphics.levels)) {
+    const add = (parent, label, action) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
-      button.dataset.level = level;
-      button.addEventListener('click', () => setQuality(level));
-      $('qualities').append(button);
-    }
-    const saved = load(QUALITY_KEY);
-    setQuality(graphics.levels[saved] ? saved : graphics.default);
+      button.addEventListener('click', action);
+      parent.append(button);
+      return button;
+    };
+    for (const { id, name } of districts) add($('teleports'), name, () => { this.closeMenus(); onTeleport(id); });
+    for (const [label, action] of Object.entries(devActions)) add($('dev-actions'), label, action);
+    for (const [level, { label }] of Object.entries(graphics.levels)) add($('qualities'), label, () => this.choose('quality', level)).dataset.quality = level;
+    for (const b of root.querySelectorAll('[data-steer]')) b.addEventListener('click', () => this.choose('steer', b.dataset.steer));
+    for (const b of root.querySelectorAll('[data-banner]')) b.addEventListener('click', () => this.choose('banner', b.dataset.banner));
 
-    this.setSteerMode(load(STEER_KEY) === 'stick' ? 'stick' : 'buttons');
+    this.onQuality = (level) => onQuality(graphics.levels[level]);
+    const saved = load(KEYS.quality);
+    this.choose('quality', graphics.levels[saved] ? saved : graphics.default);
+    this.choose('steer', load(KEYS.steer) === 'stick' ? 'stick' : 'buttons');
+    this.choose('banner', load(KEYS.banner) === 'top' ? 'top' : 'bottom');
     this.setDriving(null);
+  }
+
+  // Applies and remembers one setting: 'steer', 'quality' or 'banner'.
+  choose(setting, value) {
+    this.input.clear();
+    for (const b of this.root.querySelectorAll(`button[data-${setting}]`)) b.setAttribute('aria-pressed', String(b.dataset[setting] === value));
+    this.root.dataset[setting] = value;
+    save(KEYS[setting], value);
+    if (setting === 'quality') this.onQuality(value);
   }
 
   bindFullscreen(button, onMessage) {
@@ -137,7 +170,6 @@ export class HUDController {
   }
 
   bindMenu(toggle, panel) {
-    this.menus ??= [];
     this.menus.push({ toggle, panel });
     toggle.addEventListener('click', () => {
       const open = panel.hidden;
@@ -154,16 +186,16 @@ export class HUDController {
     }
   }
 
-  setSteerMode(mode) {
-    this.input.clear();
-    this.root.dataset.steer = mode;
-    for (const b of this.root.querySelectorAll('[data-steer]')) b.setAttribute('aria-pressed', String(b.dataset.steer === mode));
-    save(STEER_KEY, mode);
+  closeOverlays() {
+    this.closeMenus();
+    this.wheel.close();
+    this.minimap?.close();
   }
 
   // vehicle: the one being driven, or null on foot.
   setDriving(vehicle) {
     this.input.clear();
+    this.wheel.close();
     this.root.dataset.mode = vehicle ? 'drive' : 'foot';
     this.root.dataset.kind = vehicle?.isBoat ? 'boat' : 'car';
     this.perSecond = vehicle?.isBoat ? 1.944 : 2.237;
@@ -171,37 +203,37 @@ export class HUDController {
   }
 
   setSpeed(metresPerSecond) {
-    const value = Math.round(Math.abs(metresPerSecond) * this.perSecond);
-    if (value === this.shown.speed) return;
-    this.shown.speed = value;
-    this.el.speed.textContent = value;
+    this.set('speed', Math.round(Math.abs(metresPerSecond) * this.perSecond), (v) => { this.el.speed.textContent = v; });
   }
 
   // name of the car in reach, or null.
   setNearbyVehicle(name) {
-    if (name === this.shown.use) return;
-    this.shown.use = name;
-    this.el.use.hidden = !name;
-    if (name) this.el.use.textContent = `ENTER ${name}`;
+    this.set('use', name, (v) => {
+      this.el.use.hidden = !v;
+      if (v) this.el.use.textContent = `ENTER ${v}`;
+    });
   }
 
-  setSprint(on) {
-    if (on === this.shown.sprint) return;
-    this.shown.sprint = on;
-    this.el.sprint.classList.toggle('active', on);
+  setToggles({ sprint, crouch, ads, focus, detonate }) {
+    const light = (key, el, on) => this.set(key, on, (v) => el.classList.toggle('active', v));
+    light('sprint', this.el.sprint, sprint);
+    light('crouch', this.el.crouch, crouch);
+    light('ads', this.el.ads, ads);
+    light('eye', this.el.eye, focus);
+    this.set('detonate', detonate, (v) => {
+      this.el.reload.classList.toggle('active', v);
+      this.el.reload.lastElementChild.textContent = v ? 'Boom' : 'Reload';
+    });
   }
 
-  setWarning(text) {
-    if (text === this.shown.warning) return;
-    this.shown.warning = text;
-    if (text) this.el.warning.textContent = text;
-    this.el.warning.classList.toggle('show', Boolean(text));
-  }
-
-  showDistrict(name) {
-    this.el.district.textContent = name;
-    this.el.district.classList.add('show');
-    clearTimeout(this.districtTimer);
-    this.districtTimer = setTimeout(() => this.el.district.classList.remove('show'), 2600);
+  // combat: CombatSystem.
+  setCombat(combat, state, wanted, focus) {
+    const id = combat.active;
+    const { kind, reload } = combat.spec(id);
+    const { mag, reserve } = combat.owned.get(id);
+    const ammo = kind === 'melee' ? '' : kind === 'throw' ? `x${mag + reserve}` : `${mag}/${reserve}`;
+    this.setPlayer(state, wanted);
+    this.setWeapon(id, combat.reloading > 0 ? 'RELOADING' : ammo, Boolean(reload) && combat.reloading > 0);
+    this.focusOn = focus.active;
   }
 }

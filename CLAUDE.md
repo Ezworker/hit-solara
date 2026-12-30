@@ -38,12 +38,20 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 
 ## UI
-- Translucent dark glass: dark tinted panels, blur, thin light borders, rounded corners.
-- Mission text and subtitles have a player setting: top or bottom of the screen.
+- Translucent dark glass: dark tinted panels, thin light borders, rounded corners. No live `backdrop-filter` blur: it is too slow on phones.
+- Subtitles have a player setting: top or bottom of the screen. `HUDController` owns controls and menus, `StatusHud` owns read-only parts.
 - HUD is DOM/CSS over the canvas and must not block touches outside its own controls.
 
+## Action systems
+- `js/gameplay/ActionLayer.js` connects combat, focus, police, radio and respawns. `main.js` only calls its `frame()` (real time) and `step()` (game time).
+- Slow motion is `ActionLayer.timeScale`. Physics steps stay fixed at 1/60 s; never scale a step.
+- Report crimes with `ActionLayer.crime(type, x, z)`. Points, star levels, units and roles live in `data/wanted.json`.
+- Missions control heat with `WantedSystem.setHeatOverride({ min, max, frozen, noDecay })`, and `null` to release it.
+- Police and hostile drivers are people in `PedestrianPool` with a `brain(person, dt)` function.
+- Sounds are synthesised in `js/core/Sfx.js`. Spoken lines go through `VoiceSystem.say(tag)`; add an `.mp3` by listing its line id in `data/audio.json`.
+
 ## Planned systems (build only in their phase)
-- Focus Mode (Eye toggle: slow-mo and highlights); 1-6 star wanted system and Police Radio.
+- Gun shops, mod garages, character switching, burner phone.
 - 3-chapter campaign: Prologue, 16 missions, 3 heists. Offline pre-generated Edge-TTS voices.
 
 ## Target folder tree

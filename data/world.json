@@ -86,7 +86,7 @@
     { "name": "Pier 9", "type": "pier", "points": [[-130,337],[-148,445]] },
     { "name": "Tourist Pier", "type": "pier", "points": [[390,-115],[480,-140],[545,-158]] },
     { "name": "Marina Dock", "type": "pier", "points": [[160,-285],[95,-290]] },
-    { "name": "Riverbend Launch", "type": "dock", "points": [[-385,-96],[-385,-142.6]] }
+    { "name": "Riverbend Launch", "type": "dock", "points": [[-385,-96],[-385,-144.5]] }
   ],
   "roadTypes": {
     "highway": { "width": 16, "color": "#4a4c50", "lift": 0.09, "surface": "asphalt" },
@@ -104,7 +104,31 @@
     { "type": "crane", "x": -205, "z": 336, "reserve": [12, 12] },
     { "type": "reserve", "x": 68, "z": 34, "reserve": [28, 22] },
     { "type": "houseboat", "x": -128, "z": 425, "reserve": [10, 10] },
-    { "type": "hotel", "x": 312, "z": -165, "reserve": [24, 24] }
+    { "type": "hotel", "x": 312, "z": -165, "reserve": [24, 24] },
+    { "type": "hospital", "x": -60, "z": 35, "reserve": [22, 20] },
+    { "type": "police_station", "x": 0, "z": 35, "reserve": [22, 20] },
+    { "type": "hospital", "x": 400, "z": 356, "reserve": [20, 18] },
+    { "type": "police_station", "x": 300, "z": -235, "reserve": [20, 18] }
+  ],
+  "respawns": {
+    "hospital": [[-60, 5], [400, 316]],
+    "police": [[0, 5], [300, -200]]
+  },
+  "focusPoints": [
+    { "kind": "loot", "x": 489, "z": 141, "yaw": 0 },
+    { "kind": "loot", "x": -374, "z": -271, "yaw": 1.57 },
+    { "kind": "loot", "x": 68, "z": 57, "yaw": 0 },
+    { "kind": "loot", "x": 334, "z": -165, "yaw": 1.57 },
+    { "kind": "loot", "x": -118, "z": 352, "yaw": 0.5 },
+    { "kind": "door", "x": 470, "z": 150.7, "yaw": 0 },
+    { "kind": "door", "x": 455, "z": 150.7, "yaw": 0 },
+    { "kind": "door", "x": -363, "z": -257.3, "yaw": 0 },
+    { "kind": "door", "x": 68, "z": 46.8, "yaw": 0 },
+    { "kind": "door", "x": 312, "z": -149.8, "yaw": 0 },
+    { "kind": "door", "x": -60, "z": 24.8, "yaw": 0 },
+    { "kind": "door", "x": 0, "z": 24.8, "yaw": 0 },
+    { "kind": "door", "x": 400, "z": 346.8, "yaw": 0 },
+    { "kind": "door", "x": 300, "z": -224.8, "yaw": 0 }
   ],
   "roadworks": [[430,300],[-240,200],[300,-270],[60,-180],[-395,-330]],
   "boatSpawn": "riverbend_launch",

@@ -1,7 +1,7 @@
 // Every effect in the game shares one fixed pool of soft round points, drawn in one call.
 import * as THREE from 'three';
 
-const MAX = 700;
+const MAX = 800;
 
 // life [min, max], size [start, end], speed: random spread, rise: extra upward speed,
 // gravity, drag, colours blended over life, alpha at birth.
@@ -10,8 +10,16 @@ const KINDS = {
   steam: { life: [0.9, 1.7], size: [0.4, 1.7], speed: 0.5, rise: 1.7, gravity: -0.4, drag: 0.8, from: '#f4f6f7', to: '#cfd5d8', alpha: 0.45 },
   smoke: { life: [1.2, 2.2], size: [0.6, 2.7], speed: 0.7, rise: 2.4, gravity: -0.5, drag: 0.7, from: '#2a2624', to: '#4a4644', alpha: 0.65 },
   fire: { life: [0.3, 0.65], size: [0.85, 0.2], speed: 0.8, rise: 2.8, gravity: -1, drag: 0.6, from: '#ffd94a', to: '#f0430e', alpha: 0.9 },
-  blast: { life: [0.5, 1.1], size: [2.6, 6], speed: 11, rise: 5, gravity: -1, drag: 3, from: '#ffe08a', to: '#d63a0c', alpha: 0.95 },
-  soot: { life: [1.6, 3], size: [2, 5.5], speed: 6, rise: 5, gravity: -0.8, drag: 1.7, from: '#3a302b', to: '#55504d', alpha: 0.75 },
+  flash: { life: [0.09, 0.14], size: [4.2, 2], speed: 0, rise: 0, gravity: 0, drag: 0, from: '#fffbe8', to: '#ffd27a', alpha: 1 },
+  blast: { life: [0.22, 0.55], size: [0.9, 2.1], speed: 8.5, rise: 3.6, gravity: -2, drag: 4, from: '#ffe9a6', to: '#e2470f', alpha: 0.9 },
+  soot: { life: [1.1, 2.6], size: [0.9, 3.4], speed: 5, rise: 4.4, gravity: -1.1, drag: 2, from: '#4a3a30', to: '#6a6563', alpha: 0.55 },
+  ember: { life: [0.6, 1.4], size: [0.2, 0.07], speed: 12, rise: 8, gravity: 13, drag: 0.6, from: '#ffe08a', to: '#e2470f', alpha: 1 },
+  muzzle: { life: [0.03, 0.06], size: [0.55, 0.3], speed: 0.4, rise: 0, gravity: 0, drag: 0, from: '#fff6cf', to: '#ffb13d', alpha: 1 },
+  shell: { life: [0.5, 0.8], size: [0.07, 0.07], speed: 0.6, rise: 2.6, gravity: 13, drag: 0.2, from: '#e2b04a', to: '#b98a34', alpha: 1 },
+  dust: { life: [0.25, 0.5], size: [0.12, 0.5], speed: 0.9, rise: 0.9, gravity: 1, drag: 2, from: '#c9bda6', to: '#a59a86', alpha: 0.7 },
+  wound: { life: [0.2, 0.4], size: [0.12, 0.2], speed: 1.6, rise: 0.8, gravity: 7, drag: 1, from: '#a5202a', to: '#6e141c', alpha: 0.85 },
+  beacon_r: { life: [0.12, 0.16], size: [1.3, 0.9], speed: 0, rise: 0, gravity: 0, drag: 0, from: '#ff3a30', to: '#ff1a10', alpha: 0.75 },
+  beacon_b: { life: [0.12, 0.16], size: [1.3, 0.9], speed: 0, rise: 0, gravity: 0, drag: 0, from: '#4a86ff', to: '#1f5cff', alpha: 0.75 },
   geyser: { life: [1.1, 1.6], size: [0.45, 1], speed: 0.9, rise: 11.5, gravity: 14, drag: 0.1, from: '#f3fdff', to: '#8fdcec', alpha: 0.75 },
   wake: { life: [0.6, 1.2], size: [0.5, 1.7], speed: 1.3, rise: 2.2, gravity: 7, drag: 0.7, from: '#ffffff', to: '#d7f2f5', alpha: 0.75 },
   splinter: { life: [0.5, 1], size: [0.18, 0.1], speed: 5, rise: 3.5, gravity: 14, drag: 0.4, from: '#a57f52', to: '#6b4d30', alpha: 1 },

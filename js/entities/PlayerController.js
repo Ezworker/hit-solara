@@ -5,6 +5,9 @@ const RADIUS = 0.35;
 const HEIGHT = 1.8;
 const WALK = 4.6;
 const SPRINT = 8.2;
+const AIM_WALK = 3.3;
+const CROUCH = 2.3;
+const STRUCK = 5.5; // A car moving at the player faster than this knocks them down.
 const SWIM = 2.8;
 const SWIM_FAST = 4.4;
 const JUMP = 6.4;
@@ -28,6 +31,14 @@ export class PlayerController {
     }
     this.hipHeight = this.bones.hips?.position.y ?? 0;
     this.vehicle = null;
+    this.crouching = false;
+    this.frozen = false; // Held in place by a car-jack or an arrest.
+    this.aimYaw = null; // Faces this way instead of the way he walks.
+    this.pose = null; // 'gun' raises both arms.
+    this.swing = 0; // Seconds left of a punch or throw.
+    this.haste = 1; // Raised in Focus Mode.
+    this.onLand = null; // (downward speed) => void
+    this.onStruck = null; // (speed, nx, nz) => void, when a car hits him.
     this.phase = 0;
     this.prev = {};
     this.place(0, 0, 0);
@@ -46,7 +57,7 @@ export class PlayerController {
   // move: camera-relative stick { x: right, y: forward }.
   step(dt, move, sprint, jump, cameraYaw) {
     this.savePrevious();
-    if (this.vehicle) return;
+    if (this.vehicle || this.frozen) return;
     if (this.stun > 0) {
       this.fall(dt);
       return;
@@ -56,12 +67,17 @@ export class PlayerController {
     const cos = Math.cos(cameraYaw);
     const dirX = sin * move.y - cos * move.x;
     const dirZ = cos * move.y + sin * move.x;
-    const top = this.swimming ? (sprint ? SWIM_FAST : SWIM) : (sprint ? SPRINT : WALK);
-    const scale = sprint && tilt > 0.1 ? top / tilt : top;
-    const response = Math.min(1, (this.swimming ? 4 : this.grounded ? 12 : 3) * dt);
+    const aiming = this.aimYaw !== null && !this.swimming;
+    if (sprint && !aiming) this.crouching = false;
+    const run = sprint && !aiming;
+    const ground = aiming ? AIM_WALK : this.crouching ? CROUCH : run ? SPRINT : WALK;
+    const top = (this.swimming ? (sprint ? SWIM_FAST : SWIM) : ground) * this.haste;
+    const scale = run && tilt > 0.1 ? top / tilt : top;
+    const response = Math.min(1, (this.swimming ? 4 : this.grounded ? 12 : 3) * this.haste * dt);
     this.vx += (dirX * scale - this.vx) * response;
     this.vz += (dirZ * scale - this.vz) * response;
-    if (tilt > 0.1) this.yaw = turnTo(this.yaw, Math.atan2(dirX, dirZ), Math.min(1, 12 * dt));
+    if (aiming) this.yaw = turnTo(this.yaw, this.aimYaw, Math.min(1, 22 * dt));
+    else if (tilt > 0.1) this.yaw = turnTo(this.yaw, Math.atan2(dirX, dirZ), Math.min(1, 12 * this.haste * dt));
 
     this.x += this.vx * dt;
     this.z += this.vz * dt;
@@ -110,14 +126,20 @@ export class PlayerController {
     this.y += this.vy * dt;
     this.grounded = this.vy <= 0 && this.y <= ground;
     if (this.grounded) {
+      const speed = -this.vy;
       this.y = ground;
       this.vy = 0;
+      if (speed > 8) this.onLand?.(speed);
     }
   }
 
   collide() {
     this.colliders.query(this.x, this.z, 1, nearby);
-    for (const v of this.vehicles.vehicles) if (v.active) nearby.push(v.physics.box);
+    for (const v of this.vehicles.vehicles) {
+      if (!v.active) continue;
+      nearby.push(v.physics.box);
+      this.checkStruck(v.physics);
+    }
     for (const b of nearby) {
       if (b.soft || b.y0 > this.y + HEIGHT || b.y1 < this.y + STEP_UP) continue;
       if (!circleVsBox(this.x, this.z, RADIUS, b, hit)) continue;
@@ -131,8 +153,18 @@ export class PlayerController {
     }
   }
 
+  checkStruck(p) {
+    if (this.stun > 0 || Math.abs(p.vx) + Math.abs(p.vz) < STRUCK || Math.abs(p.y - this.y) > 1.6) return;
+    if (!circleVsBox(this.x, this.z, RADIUS, p.box, hit)) return;
+    const speed = p.vx * hit.nx + p.vz * hit.nz;
+    if (speed > STRUCK) this.onStruck?.(speed, hit.nx, hit.nz);
+  }
+
   enter(vehicle) {
     this.vehicle = vehicle;
+    this.crouching = false;
+    this.stun = 0;
+    vehicle.manned = true; // The player is at the wheel.
     this.model.visible = Boolean(vehicle.spec.seat); // Only open boats show the driver.
     vehicle.physics.asleep = false;
   }
@@ -150,6 +182,7 @@ export class PlayerController {
       : spots.map(at).find(([x, z]) => this.isFree(x, z, p.y));
     const [x, z] = spot ?? at([0, 0]);
     const ground = this.world.getGroundHeightAt(x, z, p.y + (this.vehicle.isBoat ? 1.2 : 0.5));
+    this.vehicle.manned = false;
     this.vehicle = null;
     this.model.visible = true;
     const y = spot ? Math.max(ground, this.world.waterLevel - FLOAT) : p.box.y1;
@@ -233,7 +266,8 @@ export class PlayerController {
     const air = !this.grounded;
     const stride = air ? 0.5 : Math.min(1, speed / 7) * 0.95;
     const s = air ? 1 : swing;
-    set(b.hips, Math.min(0.2, speed * 0.02));
+    const low = this.crouching && !air;
+    set(b.hips, low ? 0.35 : Math.min(0.2, speed * 0.02));
     set(b.leg_L, -s * stride);
     set(b.leg_R, s * stride);
     set(b.shin_L, stride * (0.55 + 0.55 * Math.cos(this.phase)));
@@ -242,7 +276,21 @@ export class PlayerController {
     set(b.arm_R, -s * stride * 0.9);
     set(b.forearm_L, -0.15 - stride * 0.9);
     set(b.forearm_R, -0.15 - stride * 0.9);
-    const height = this.hipHeight - (air ? 0 : Math.abs(swing) * stride * 0.05);
+    if (low) { // One knee forward, one back.
+      set(b.leg_L, -1.35 - s * stride * 0.4);
+      set(b.leg_R, -0.55 + s * stride * 0.4);
+      set(b.shin_L, 1.35);
+      set(b.shin_R, 1.5);
+    }
+    if (this.pose === 'gun') {
+      const level = -1.52 - (low ? 0.35 : 0);
+      for (const n of ['arm_L', 'arm_R']) if (b[n]) b[n].rotation.x = level;
+      for (const n of ['forearm_L', 'forearm_R']) if (b[n]) b[n].rotation.x = 0;
+    } else if (this.swing > 0) {
+      if (b.arm_R) b.arm_R.rotation.x = -1.9 + this.swing * 2;
+      if (b.forearm_R) b.forearm_R.rotation.x = -this.swing * 3;
+    }
+    const height = this.hipHeight - (low ? 0.36 : 0) - (air ? 0 : Math.abs(swing) * stride * 0.05);
     b.hips.position.y += (height - b.hips.position.y) * ease;
   }
 }

@@ -12,6 +12,7 @@ export class TrafficPool {
     Object.assign(this, { world, graph, vehicles, bubble, config, hooks });
     this.cars = [];
     this.cap = 0;
+    this.patrol = true;
     this.timer = 0;
   }
 
@@ -37,13 +38,15 @@ export class TrafficPool {
     const lane = Math.random() < 0.5 ? 1 : 0;
     const p = this.graph.lanePoint(road, i, dir, lane);
     for (const v of this.vehicles.vehicles) {
-      if (v.active && Math.hypot(v.physics.x - p.x, v.physics.z - p.z) < 14) return null;
+      if (v.active && Math.hypot(v.physics.x - p.x, v.physics.z - p.z) < 17) return null;
     }
     return { road, i, dir, lane, p, y: s.y + road.lift, yaw: Math.atan2(-s.nz * dir, s.nx * dir) };
   }
 
   // Any type and paint while the pool is filling, then only models that already exist.
   pickModel() {
+    // One patrol car mixes with the traffic while the player is not wanted.
+    if (this.patrol && !this.cars.some((c) => c.spec.police)) return ['police_cruiser', undefined];
     const { free, vehicles } = this.vehicles;
     const idle = [...free].filter(([key, list]) => list.length && key.includes('#'));
     const total = vehicles.length + idle.reduce((sum, [, list]) => sum + list.length, 0);
@@ -54,16 +57,38 @@ export class TrafficPool {
   spawn(view, near, anywhere) {
     const spot = this.findSpot(view, near, anywhere);
     if (!spot) return false;
-    const { road, i, dir, lane, p, y, yaw } = spot;
+    const { p, y, yaw } = spot;
     const vehicle = this.vehicles.acquire(...this.pickModel(), p.x, p.z, yaw, null, y);
+    this.employ(vehicle, spot, true);
+    return true;
+  }
+
+  // Turns a car that is already on the street into ordinary traffic. Used for police going off duty.
+  adopt(vehicle) {
+    const { physics: p } = vehicle;
+    let best = null;
+    let bestD = 40;
+    for (const { road, i } of this.graph.laneSpots.get(this.graph.chunkKey(p.x, p.z)) ?? []) {
+      const s = road.samples[i];
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (d < bestD) { bestD = d; best = { road, i, s }; }
+    }
+    if (!best) return false;
+    const { road, i, s } = best;
+    const along = Math.sin(p.yaw) * -s.nz + Math.cos(p.yaw) * s.nx > 0 ? 1 : -1;
+    const dir = this.graph.canContinue(road, i, along) ? along : -along;
+    this.employ(vehicle, { road, i, dir, lane: 1, p: { x: p.x, z: p.z } }, false);
+    return true;
+  }
+
+  employ(vehicle, { road, i, dir, lane, p }, onRails) {
     vehicle.driver = {
       road, i, dir, lane, route: [], from: { x: p.x, z: p.z }, lastNode: null, passing: 0, lost: false,
-      node: null, onRails: true, speed: this.config.cruise[road.type] * 0.7, mood: 0.85 + Math.random() * 0.3,
+      node: null, onRails, speed: this.config.cruise[road.type] * 0.7, mood: 0.85 + Math.random() * 0.3,
       panic: 0, ignore: null, ignoreFor: 0, blocked: 0, stuck: 0, backing: 0, honk: 0, wobble: Math.random() * 6,
       controls: { throttle: 0, brake: 0, steer: 0, handbrake: false },
     };
     this.cars.push(vehicle);
-    return true;
   }
 
   // Hands the car over: to the player, or to nobody after a bail-out.

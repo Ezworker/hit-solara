@@ -1,0 +1,120 @@
+// Plays short dialogue lines one at a time. Uses an .mp3 when data/audio.json lists one for the line,
+// otherwise subtitles only, with a radio chirp on radio channels.
+import { getAudio } from './Sfx.js';
+
+const FILTERED = new Set(['police_radio', 'phone']);
+const MAX_WAITING = 3;
+
+export class VoiceSystem {
+  // lines: [{ id, tag, channel, speaker, text }]. clips: { lineId: './assets/audio/voices/x.mp3' }.
+  // onLine(line, seconds) shows the text.
+  constructor(lines, clips, onLine) {
+    Object.assign(this, { clips, onLine });
+    this.byTag = new Map();
+    for (const line of lines) {
+      if (!this.byTag.has(line.tag)) this.byTag.set(line.tag, []);
+      this.byTag.get(line.tag).push(line);
+    }
+    this.queue = [];
+    this.left = 0;
+    this.last = null;
+    this.buffers = new Map();
+  }
+
+  // Queues a random line with this tag. urgent lines go first.
+  say(tag, urgent = false) {
+    const options = this.byTag.get(tag);
+    if (!options) {
+      console.error(`No dialogue line has the tag "${tag}"`);
+      return;
+    }
+    const fresh = options.length > 1 ? options.filter((l) => l !== this.last) : options;
+    const line = fresh[Math.floor(Math.random() * fresh.length)];
+    if (urgent) this.queue.unshift(line);
+    else if (this.queue.length < MAX_WAITING) this.queue.push(line);
+  }
+
+  clear() {
+    this.queue.length = 0;
+  }
+
+  update(dt) {
+    this.left -= dt;
+    if (this.left > 0 || !this.queue.length) return;
+    const line = this.queue.shift();
+    this.last = line;
+    const seconds = 1.5 + line.text.length * 0.045;
+    this.left = seconds + 0.25;
+    this.onLine(line, seconds);
+    this.play(line);
+  }
+
+  async play(line) {
+    const audio = getAudio();
+    if (!audio) return;
+    const url = this.clips[line.id];
+    if (FILTERED.has(line.channel)) this.squelch(audio);
+    if (!url) return;
+    try {
+      if (!this.buffers.has(url)) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`${url}: ${response.status}`);
+        this.buffers.set(url, await audio.context.decodeAudioData(await response.arrayBuffer()));
+      }
+      const source = audio.context.createBufferSource();
+      source.buffer = this.buffers.get(url);
+      source.connect(FILTERED.has(line.channel) ? this.radioInput(audio) : audio.output);
+      source.start();
+      this.left = source.buffer.duration + 0.3;
+    } catch (error) {
+      console.error('Voice clip failed:', error);
+      delete this.clips[line.id]; // Subtitles only from now on.
+    }
+  }
+
+  // Narrow band-pass with a touch of overdrive, like a cheap speaker.
+  radioInput({ context, output }) {
+    if (this.radio) return this.radio;
+    const low = context.createBiquadFilter();
+    low.type = 'highpass';
+    low.frequency.value = 480;
+    const band = context.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 1700;
+    band.Q.value = 0.9;
+    const drive = context.createWaveShaper();
+    drive.curve = Float32Array.from({ length: 256 }, (_, i) => Math.tanh((i / 128 - 1) * 2.6));
+    low.connect(band).connect(drive).connect(output);
+    this.radio = low;
+    return low;
+  }
+
+  // Key-up chirp and a short burst of static.
+  squelch(audio) {
+    const { context, noise } = audio;
+    const now = context.currentTime;
+    const input = this.radioInput(audio);
+    const hiss = context.createBufferSource();
+    hiss.buffer = noise;
+    const level = context.createGain();
+    level.gain.setValueAtTime(0.13, now);
+    level.gain.setValueAtTime(0.03, now + 0.09);
+    level.gain.linearRampToValueAtTime(0, now + 0.42);
+    hiss.connect(level).connect(input);
+    hiss.start(now);
+    hiss.stop(now + 0.45);
+    [1250, 1720].forEach((pitch, i) => {
+      const tone = context.createOscillator();
+      tone.type = 'square';
+      tone.frequency.value = pitch;
+      const gain = context.createGain();
+      const at = now + i * 0.07;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.setValueAtTime(0.07, at);
+      gain.gain.exponentialRampToValueAtTime(0.0005, at + 0.06);
+      tone.connect(gain).connect(input);
+      tone.start(at);
+      tone.stop(at + 0.07);
+    });
+  }
+}

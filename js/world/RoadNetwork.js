@@ -63,10 +63,33 @@ export class RoadNetwork {
     this.roads = data.roads.map((def) => {
       const type = data.roadTypes[def.type];
       const road = { ...def, ...type, half: type.width / 2, samples: sampleRoad(def.points, def.closed) };
-      if (!road.flat) this.archOverWater(road, terrainAt);
       return road;
     });
-    for (const road of this.roads) this.index(road);
+    for (const road of this.roads) if (!road.flat) this.archOverWater(road, terrainAt);
+    for (const road of this.roads) {
+      this.findSlopes(road);
+      this.index(road);
+    }
+  }
+
+  // Slope at each sample, so heights follow one smooth curve instead of straight 6 m pieces.
+  findSlopes({ samples, closed }) {
+    const last = samples.length - 1;
+    samples.forEach((s, i) => {
+      const a = samples[i > 0 ? i - 1 : closed ? last - 1 : 0];
+      const b = samples[i < last ? i + 1 : closed ? 1 : last];
+      const run = Math.hypot(b.x - s.x, b.z - s.z) + Math.hypot(s.x - a.x, s.z - a.z);
+      s.slope = (b.y - a.y) / run;
+    });
+  }
+
+  // Road height at fraction t of a segment. The road mesh uses this too, so wheels match what you see.
+  static heightOn({ a, b, len2 }, t) {
+    const len = Math.sqrt(len2);
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * a.y + (t3 - 2 * t2 + t) * a.slope * len
+      + (3 * t2 - 2 * t3) * b.y + (t3 - t2) * b.slope * len;
   }
 
   // Raises a gentle hump on every stretch that crosses water.
@@ -76,14 +99,26 @@ export class RoadNetwork {
       if (terrainAt(samples[i].x, samples[i].z) > -0.5) continue;
       let end = i;
       while (end + 1 < samples.length && terrainAt(samples[end + 1].x, samples[end + 1].z) <= -0.5) end++;
+      const shore = end;
+      // Start climbing on land, so bridges are long and gentle. Junctions and bends must stay flat.
+      const straight = (a, b) => a.nx * b.nx + a.nz * b.nz > 0.992;
+      const free = (k) => samples[k] && samples[k - 1] && samples[k + 1]
+        && straight(samples[k - 1], samples[k + 1]) && !this.nearOtherRoad(road, samples[k]);
+      for (let k = 0; k < 3 && free(i - 1) && free(i - 2); k++) i--;
+      for (let k = 0; k < 3 && free(end + 1) && free(end + 2); k++) end++;
       const length = samples[end].s - samples[i].s;
       // Short river bridges are steeper, so boats fit underneath.
       const height = Math.min(4, Math.max(length * 0.035, Math.min(1.8, length * 0.05)));
       for (let k = i; k <= end && length > 0; k++) {
         samples[k].y += height * Math.sin((Math.PI * (samples[k].s - samples[i].s)) / length) ** 2;
       }
-      i = end;
+      i = Math.max(end, shore);
     }
+  }
+
+  nearOtherRoad(road, { x, z }) {
+    return this.roads.some((r) => r !== road && !r.flat
+      && r.samples.some((s) => Math.hypot(s.x - x, s.z - z) < r.half + road.half));
   }
 
   index(road) {
@@ -115,12 +150,18 @@ export class RoadNetwork {
     const segs = this.near(x, z);
     if (!segs) return out;
     for (let i = 0; i < segs.length; i++) {
-      const { road, a, b, dx, dz, len2 } = segs[i];
-      const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / len2));
+      const seg = segs[i];
+      const { road, a, b, dx, dz } = seg;
+      // Each segment covers the ground between the cross-lines at its two ends. Neighbours share
+      // those lines, so height is continuous along the road, on curves as well.
+      const fromA = (a.nx * (z - a.z) - a.nz * (x - a.x));
+      const toB = (b.nx * (b.z - z) - b.nz * (b.x - x));
+      if (fromA < -1e-6 || toB < -1e-6) continue;
+      const t = fromA / (fromA + toB || 1);
       const ex = x - a.x - dx * t;
       const ez = z - a.z - dz * t;
       if (ex * ex + ez * ez > road.half * road.half) continue;
-      const h = a.y + (b.y - a.y) * t + road.lift;
+      const h = RoadNetwork.heightOn(seg, t) + road.lift;
       if (h > out.height && h <= y + 0.6) {
         out.height = h;
         out.road = road;

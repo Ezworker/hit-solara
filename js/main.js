@@ -8,12 +8,12 @@ const [
   { AssetManager }, { BubbleLoader }, { ColliderGrid }, { InputManager },
   { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { createEnvironment },
   { VehicleManager }, { PlayerController }, { CameraRig }, { HUDController },
-  { City }, { unlockAudio },
+  { City }, { unlockAudio }, { ActionLayer }, { Minimap },
 ] = await Promise.all([
   import('./core/AssetManager.js'), import('./core/BubbleLoader.js'), import('./core/Collision.js'), import('./core/InputManager.js'),
   import('./world/WorldMap.js'), import('./world/ChunkBuilder.js'), import('./world/BoundarySystem.js'), import('./world/Environment.js'),
   import('./entities/VehicleManager.js'), import('./entities/PlayerController.js'), import('./entities/CameraRig.js'), import('./ui/HUDController.js'),
-  import('./gameplay/City.js'), import('./core/Sfx.js'),
+  import('./gameplay/City.js'), import('./core/Sfx.js'), import('./gameplay/ActionLayer.js'), import('./ui/Minimap.js'),
 ]);
 
 async function loadJson(name) {
@@ -21,8 +21,8 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, audio] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'audio'].map(loadJson));
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
@@ -51,7 +51,7 @@ resize();
 // --- World and systems --------------------------------------------------------
 const assets = new AssetManager(vehicleSpecs);
 await assets.load(models.available);
-const world = new WorldMap(worldData);
+const world = new WorldMap(worldData, propSpecs);
 const colliders = new ColliderGrid();
 const bubble = new BubbleLoader(scene, new ChunkBuilder(world, assets, propSpecs), colliders, worldData.bubble, worldData.chunkSize);
 const boundary = new BoundarySystem(scene, assets, world, colliders);
@@ -59,10 +59,42 @@ const vehicles = new VehicleManager(scene, assets, world, bubble, colliders, veh
 const player = new PlayerController(scene, assets, world, colliders, vehicles);
 const rig = new CameraRig(camera, world, colliders);
 const input = new InputManager(canvas);
-const city = new City({ scene, assets, world, bubble, colliders, vehicles, population, onBlast });
-const hud = new HUDController(document.getElementById('hud'), input, world.districts, graphics, {
-  onTeleport: teleport, onReset: resetCar, onBoat: spawnBoat, onQuality: setQuality, onMessage: flash,
+const city = new City({ scene, assets, world, bubble, colliders, vehicles, population });
+let action = null; // Created below, once the HUD exists.
+const hud = new HUDController(document.getElementById('hud'), input, {
+  districts: world.districts, graphics, slots: weapons.slots,
+  onTeleport: teleport, onQuality: setQuality, onMessage: flash,
+  devActions: {
+    '+1 Star': () => { const { wanted } = action; wanted.setStars(Math.min(6, wanted.stars + 1), body().x, body().z); },
+    'Clear stars': () => action.wanted.setStars(0),
+    'Unlock all weapons': () => { action.combat.unlockAll(); flash('All weapons unlocked'); },
+    'Refill health/ammo': () => { action.state.refill(); action.combat.refill(); flash('Refilled'); },
+    'Spawn boat (river)': () => { hud.closeMenus(); spawnBoat(); },
+    'Reset / flip car': () => { hud.closeMenus(); resetCar(); },
+  },
 });
+action = new ActionLayer(
+  { scene, assets, world, colliders, vehicles, city, player, rig, camera, hud },
+  { weapons, wanted: wantedData, player: playerData, dialogue, audio },
+  { enter: enterVehicle, leave: leaveVehicle, arriveAt });
+action.police.cap = quality.police;
+const minimap = new Minimap({
+  world, routes: action.routes, frame: document.getElementById('minimap'), canvas: document.querySelector('#minimap canvas'),
+  overlay: document.getElementById('full-map'), onToggle: (open) => { action.mapOpen = open; input.clear(); },
+});
+hud.minimap = minimap;
+hud.onWheel = (open) => { action.wheelOpen = open; if (open) input.releaseMouse(); };
+hud.onPick = (slot) => action.combat.selectSlot(slot);
+hud.wheel.contents = (slot) => {
+  const { combat } = action;
+  const owned = combat.inSlot(slot);
+  if (!owned.length) return null;
+  const id = owned.includes(combat.current) ? combat.current : owned[0];
+  const { mag, reserve } = combat.owned.get(id);
+  const { name, kind } = combat.spec(id);
+  return { icon: id, name, ammo: kind === 'melee' ? '' : kind === 'throw' ? `x${mag + reserve}` : `${mag}/${reserve}`, current: id === combat.current };
+};
+document.getElementById('boot-badge').classList.add('playing');
 for (const type of ['pointerup', 'keydown']) window.addEventListener(type, unlockAudio);
 
 function setQuality(level) {
@@ -70,6 +102,7 @@ function setQuality(level) {
   bubble.setFar(level.far);
   environment.setQuality(level);
   city.setQuality(level);
+  if (action) action.police.cap = level.police;
   resize();
 }
 
@@ -84,6 +117,15 @@ function arrive(yaw) {
   rig.snap(yaw);
   Object.assign(city.view, { dirX: Math.sin(yaw), dirZ: Math.cos(yaw) });
   city.reset(x, z);
+  action?.relocate();
+}
+
+// Puts the player on the pavement by the road nearest to a point. Used after WASTED and BUSTED.
+function arriveAt(x, z) {
+  const spot = world.roads.nearestSample(x, z);
+  const off = spot.half + 1.5;
+  player.place(spot.x + spot.nx * off, spot.z + spot.nz * off, spot.yaw);
+  arrive(spot.yaw);
 }
 
 function teleport(id) {
@@ -128,9 +170,9 @@ function resetCar() {
 }
 
 function enterVehicle(vehicle) {
-  city.carJack(vehicle, player.x, player.z);
   player.enter(vehicle);
   hud.setDriving(vehicle);
+  action.entered(vehicle);
 }
 
 function leaveVehicle() {
@@ -145,20 +187,7 @@ function toggleVehicle(near) {
     const { burn, physics } = player.vehicle;
     if (burn >= 0 || Math.abs(physics.speed) < MAX_EXIT_SPEED) leaveVehicle();
     else flash('Slow down to get out');
-  } else if (near && player.stun <= 0) enterVehicle(near);
-}
-
-function onBlast(x, z, vehicle) {
-  const d = Math.hypot(player.x - x, player.z - z);
-  if (player.vehicle === vehicle) {
-    leaveVehicle();
-    player.knock((Math.random() - 0.5) * 8, 8, (Math.random() - 0.5) * 8, 2.6);
-  } else if (!player.vehicle && d < population.damage.blastRadius) {
-    const k = 9 / Math.max(1, d);
-    player.knock((player.x - x) * k, 6, (player.z - z) * k, 2);
-  }
-  const b = body();
-  rig.addShake(1.1 - Math.hypot(b.x - x, b.z - z) / 60);
+  } else if (near && player.stun <= 0 && !action.ending) action.take(near);
 }
 
 let flashText = null;
@@ -182,6 +211,7 @@ let district = null;
 function step(jump) {
   player.step(STEP, move, input.sprinting, jump, rig.yaw);
   world.time += STEP;
+  action.step(STEP);
   city.stepTraffic(STEP, player);
   vehicles.step(STEP, player.vehicle, drive);
   city.step(STEP);
@@ -213,6 +243,31 @@ function warningText(now) {
   return boundaryWarning;
 }
 
+// Screen position of the locked target, as fractions, or null.
+const lockPoint = new THREE.Vector3();
+function lockOnScreen() {
+  const { target: t } = action.combat;
+  if (!t) return null;
+  const p = action.combat.targetPoint(t);
+  lockPoint.set(p.x, p.y, p.z).project(camera);
+  return lockPoint.z < 1 ? { x: (lockPoint.x + 1) / 2, y: (1 - lockPoint.y) / 2 } : null;
+}
+
+const mapScene = { x: 0, z: 0, yaw: 0, heading: 0, police: [], witnesses: [], state: 'clear' };
+function updateMap(dt) {
+  const b = body();
+  const { police, witnesses, wanted } = action;
+  mapScene.police.length = 0;
+  if (wanted.stars) {
+    for (const { physics: p } of police.patrolCars()) mapScene.police.push({ x: p.x, z: p.z, yaw: p.yaw });
+    for (const o of police.officers) mapScene.police.push({ x: o.x, z: o.z, yaw: o.yaw });
+    for (const c of police.choppers) if (!c.gone) mapScene.police.push({ x: c.x, z: c.z, yaw: c.yaw, air: true });
+  }
+  mapScene.witnesses = witnesses.calls.filter((c) => c.started).map((c) => c.person);
+  Object.assign(mapScene, { x: b.x, z: b.z, yaw: rig.yaw, heading: b.yaw, state: wanted.state });
+  minimap.update(dt, mapScene);
+}
+
 const fpsLabel = document.getElementById('fps');
 let last = performance.now();
 let accumulator = 0;
@@ -227,12 +282,16 @@ renderer.setAnimationLoop((now) => {
   const near = player.vehicle ? null : vehicles.nearest(player.x, player.y, player.z, 2.4);
   if (input.take('use')) toggleVehicle(near);
   if (input.take('reset')) resetCar();
+  if (input.take('wheel')) hud.wheel.toggle();
+  if (input.take('map')) minimap.toggle();
   if (input.take('sprintTap')) input.sprintOn = !input.sprintOn;
   let jump = input.take('space');
   input.getMove(move);
   input.getDrive(drive);
 
-  accumulator += dt;
+  input.takeLook(look);
+  action.frame(dt, input, look);
+  accumulator += dt * action.timeScale;
   while (accumulator >= STEP) {
     step(jump);
     jump = false;
@@ -245,16 +304,20 @@ renderer.setAnimationLoop((now) => {
   bubble.update(b.x, b.z);
   vehicles.stream(player.vehicle);
   vehicles.render(alpha, camera, now / 1000);
-  player.render(alpha, dt);
+  player.render(alpha, dt * action.timeScale);
 
   for (const k of ['x', 'y', 'z']) target[k] = b.prev[k] + (b[k] - b.prev[k]) * alpha;
-  rig.update(dt, input.takeLook(look), target, driveView(player.vehicle));
+  const { combat } = action;
+  rig.update(dt, look, target, driveView(player.vehicle), combat.ads ? { zoom: combat.spec(combat.active).zoom ?? 0 } : null, player.crouching);
   city.setView(camera, rig.yaw);
-  city.render(alpha, dt, camera, canvas.height);
+  city.render(alpha, dt * action.timeScale, camera, canvas.height);
+  action.render(alpha, dt * action.timeScale);
   environment.follow(target.x, target.z);
 
   hud.setNearbyVehicle(player.vehicle ? null : near?.name ?? null);
-  hud.setSprint(input.sprintOn);
+  hud.setToggles({ sprint: input.sprintOn, crouch: player.crouching, ads: combat.ads, focus: action.focus.active, detonate: combat.armed });
+  hud.setReticle(combat.ads || (combat.recent > 0 && !player.vehicle), lockOnScreen(), combat.head > 0.5, now - (combat.hitAt ?? -999) < 90);
+  updateMap(dt);
   if (player.vehicle) hud.setSpeed(player.vehicle.physics.speed);
   hud.setWarning(warningText(now));
   const here = world.getDistrictAt(b.x, b.z);

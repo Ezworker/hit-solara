@@ -34,7 +34,9 @@ export class VehicleManager {
   }
 
   release(vehicle) {
-    this.vehicles.splice(this.vehicles.indexOf(vehicle), 1);
+    const i = this.vehicles.indexOf(vehicle);
+    if (i < 0) return; // Already released.
+    this.vehicles.splice(i, 1);
     vehicle.view.hide();
     vehicle.driver = null;
     if (!this.free.has(vehicle.key)) this.free.set(vehicle.key, []);
@@ -46,6 +48,9 @@ export class VehicleManager {
     Object.assign(vehicle, { health: 100, tier: 1, burn: -1, wrecked: false, smoke: 0, lost: null });
     vehicle.physics.pull = 0;
     vehicle.physics.power = 1;
+    vehicle.physics.flat = false;
+    vehicle.unit = null; // Set by PoliceForce.
+    vehicle.byPlayer = false; // True once the player is to blame for its condition.
     vehicle.view.reset();
     if (vehicle.view.damaged) vehicle.view.damaged.root.visible = false;
   }
@@ -93,6 +98,8 @@ export class VehicleManager {
         if (!a.active || !b.active || (aIdle && (b.physics.asleep || b.driver?.onRails))) continue;
         if (Math.abs(a.physics.x - b.physics.x) + Math.abs(a.physics.z - b.physics.z) < 9.5 && a.physics.collideWith(b.physics)) {
           for (const v of [a, b]) if (v.driver) v.driver.onRails = false;
+          a.physics.hit.from = b;
+          b.physics.hit.from = a;
         }
       }
     }

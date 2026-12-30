@@ -1,8 +1,8 @@
 {
   "default": "med",
   "levels": {
-    "low":  { "label": "Low",  "traffic": 8,  "pedestrians": 10, "far": 260, "pixelRatio": 1,    "shadows": false },
-    "med":  { "label": "Med",  "traffic": 14, "pedestrians": 18, "far": 340, "pixelRatio": 1.25, "shadows": true },
-    "high": { "label": "High", "traffic": 20, "pedestrians": 26, "far": 420, "pixelRatio": 1.5,  "shadows": true }
+    "low":  { "label": "Low",  "traffic": 10, "pedestrians": 10, "police": 5, "far": 260, "pixelRatio": 1,    "shadows": false },
+    "med":  { "label": "Med",  "traffic": 20, "pedestrians": 18, "police": 7, "far": 340, "pixelRatio": 1.25, "shadows": true },
+    "high": { "label": "High", "traffic": 28, "pedestrians": 26, "police": 9, "far": 420, "pixelRatio": 1.5,  "shadows": true }
   }
 }

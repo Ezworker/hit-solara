@@ -85,6 +85,7 @@ export function segmentVsBox(ox, oy, oz, dx, dy, dz, b) {
   return near;
 }
 
+const rayBoxes = [];
 const cellKey = (cx, cz) => (cx + 512) * 1024 + cz + 512;
 
 // Spatial hash of static boxes, added and removed per owner (one owner per chunk).
@@ -120,6 +121,23 @@ export class ColliderGrid {
       else this.cells.delete(key);
     }
     this.owners.delete(owner);
+  }
+
+  // How far (0..1) a segment gets before something solid blocks it. Foliage and thin props do not count.
+  raycast(ox, oy, oz, dx, dy, dz) {
+    const length = Math.hypot(dx, dz);
+    const steps = Math.max(1, Math.ceil(length / 14));
+    let best = 1;
+    for (let k = 0; k < steps; k++) {
+      const mid = (k + 0.5) / steps;
+      this.query(ox + dx * mid, oz + dz * mid, length / steps / 2 + 0.5, rayBoxes);
+      for (const b of rayBoxes) {
+        if (b.prop || (b.soft && b.hw < 3)) continue;
+        best = Math.min(best, segmentVsBox(ox, oy, oz, dx, dy, dz, b));
+      }
+      if (best < (k + 1) / steps) break;
+    }
+    return best;
   }
 
   // Fills out with boxes from every cell within r. The caller does the exact test.

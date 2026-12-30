@@ -6,7 +6,7 @@
     "junctionSpeed": 6.5, "panicBoost": 1.8, "honkAfter": 3, "passAfter": 7
   },
   "pedestrians": {
-    "walk": [1.1, 1.8], "run": 5.6, "knockdownSpeed": 4.5, "settleTime": 4, "alertness": [0, 0.6],
+    "walk": [1.1, 1.8], "run": 5.6, "knockdownSpeed": 4.5, "health": 60, "aggressive": 0.25, "settleTime": 4, "alertness": [0, 0.6],
     "skins": ["#c48f68", "#8d5b3e", "#e0b18d", "#5f3d2a", "#d3a07a"],
     "outfits": {
       "coral":     { "shirts": ["#ff7bbf", "#ffd84d", "#43d3cf", "#ff8f5a", "#ffffff"], "pants": ["#2fa8c9", "#f2f2ea", "#e8548f"], "shorts": true, "bareArms": true },
@@ -17,7 +17,7 @@
     }
   },
   "damage": {
-    "threshold": 4, "frontScale": 1.7, "sideScale": 0.9, "scrape": 4,
-    "tiers": [75, 45, 15], "burnTime": 4, "blastRadius": 11, "blastPush": 13, "blastDamage": 45
+    "threshold": 4, "frontScale": 1.1, "sideScale": 0.58, "scrape": 2.6, "policeRam": 0.3,
+    "tiers": [75, 45, 15], "burnTime": 4, "blastRadius": 11, "blastPush": 13, "blastDamage": 45, "blastHurt": 150
   }
 }

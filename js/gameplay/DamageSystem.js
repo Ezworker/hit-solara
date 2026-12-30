@@ -1,6 +1,6 @@
 // Four-tier vehicle damage: scrapes, loose parts, engine smoke, fire, and the explosion.
 export class DamageSystem {
-  // hooks: { explode(vehicle), impact(vehicle, damage) }
+  // hooks: { explode(vehicle), impact(vehicle, damage), ram(x, z) when the player drives into police }
   constructor({ vehicles, particles, debris, config, hooks }) {
     Object.assign(this, { vehicles, particles, debris, config, hooks });
   }
@@ -21,27 +21,31 @@ export class DamageSystem {
   // Turns the hardest contact of the last step into damage. Head-on hits cost the most.
   readHit(v, dt) {
     const { hit } = v.physics;
-    const { threshold, frontScale, sideScale, scrape } = this.config;
+    const { threshold, frontScale, sideScale, scrape, policeRam } = this.config;
     if (!hit.speed) return;
-    const { speed, front, rear, x, z } = hit;
+    const { speed, front, rear, x, z, from } = hit;
+    hit.from = null;
     const grinding = hit.scrape > 9 && speed > 0.6;
     hit.speed = 0;
     hit.scrape = 0;
     const y = v.physics.y + 0.5;
     if (speed > threshold) {
-      const amount = (speed - threshold) * (front ? frontScale : rear ? frontScale * 0.8 : sideScale);
+      // Police rams shove hard but wear the player's car down slowly, so chases last.
+      const ram = v.manned && from?.spec.police ? policeRam : 1;
+      const amount = ram * (speed - threshold) * (front ? frontScale : rear ? frontScale * 0.8 : sideScale);
       this.particles.emit('spark', Math.min(26, 6 + speed), x, y, z, v.physics.vx * 0.3, 1, v.physics.vz * 0.3);
       this.hurt(v, amount, rear ? 'bumper_R' : 'bumper_F');
       this.hooks.impact(v, amount);
+      if (v.manned && front && from?.spec.police) this.hooks.ram(x, z);
     } else if (grinding) {
       if (Math.random() < 0.5) this.particles.emit('spark', 2, x, y, z, v.physics.vx * 0.5, 0.5, v.physics.vz * 0.5);
-      this.hurt(v, scrape * dt, 'bumper_F');
+      this.hurt(v, scrape * dt * (from?.spec.police ? policeRam : 1), 'bumper_F');
     }
   }
 
   hurt(v, amount, bumper = 'bumper_F') {
     if (v.wrecked) return;
-    v.health = Math.max(0, v.health - amount);
+    v.health = Math.max(0, v.health - amount * (v.spec.armor ?? 1));
     const tier = 1 + this.config.tiers.filter((t) => v.health < t).length;
     if (tier <= v.tier) return;
     const p = v.physics;
@@ -94,31 +98,35 @@ export class DamageSystem {
     p.pitchRate = (Math.random() - 0.5) * 3;
     p.rollRate = (Math.random() - 0.5) * 3;
     v.view.setCharred(true);
-    const { x, y, z } = p;
-    // Soot first, so the fireball draws over it.
-    this.particles.emit('soot', 14, x, y + 2, z);
-    this.particles.emit('blast', 55, x, y + 0.8, z);
-    this.particles.emit('spark', 34, x, y + 0.8, z, 0, 4, 0, 1.6);
-    this.pushVehicles(v);
     this.hooks.explode(v);
   }
 
-  pushVehicles(source) {
-    const { blastRadius, blastPush, blastDamage } = this.config;
-    const { x, z } = source.physics;
+  // Core flash, a tight fireball, embers, then layered smoke that keeps rising. Smoke goes first so the
+  // fire draws over it.
+  blastEffect(x, y, z, size = 1) {
+    this.particles.emit('soot', 12 * size, x, y + 1.4, z, 0, 0, 0, size);
+    this.particles.emit('smoke', 8 * size, x, y + 2, z, 0, 1.5, 0, size);
+    this.particles.emit('blast', 26 * size, x, y + 0.7, z, 0, 0, 0, size);
+    this.particles.emit('ember', 26 * size, x, y + 0.8, z);
+    this.particles.emit('flash', 2, x, y + 1, z, 0, 0, 0, size);
+  }
+
+  // Throws and damages every vehicle around a point.
+  pushVehicles(x, z, { radius, push, damage }, source, byPlayer) {
     for (const v of this.vehicles.vehicles) {
       if (v === source || !v.active) continue;
       const p = v.physics;
       const d = Math.hypot(p.x - x, p.z - z) || 1;
-      if (d > blastRadius) continue;
-      const k = 1 - (d / blastRadius) * 0.7;
-      p.vx += ((p.x - x) / d) * blastPush * k;
-      p.vz += ((p.z - z) / d) * blastPush * k;
+      if (d > radius + p.spec.halfLength) continue;
+      const k = 1 - Math.min(1, d / radius) * 0.7;
+      p.vx += ((p.x - x) / d) * push * k;
+      p.vz += ((p.z - z) / d) * push * k;
       p.vy += 4 * k;
       p.yawRate += (Math.random() - 0.5) * 3 * k;
       p.asleep = false;
       if (v.driver) v.driver.onRails = false;
-      this.hurt(v, blastDamage * k);
+      v.byPlayer ||= byPlayer;
+      this.hurt(v, damage * k);
     }
   }
 }

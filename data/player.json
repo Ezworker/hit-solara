@@ -1,0 +1,12 @@
+{
+  "health": 100, "armor": 50, "focus": 100, "cash": 2450, "max": 100,
+  "fall": { "safe": 12, "scale": 7 },
+  "blast": 85, "carHit": 1.6,
+  "wasted": { "fee": 0.08, "cap": 500 },
+  "busted": { "fee": 0.06, "cap": 400 },
+  "focusMode": {
+    "footTime": 0.5, "driveTime": 0.7, "footSpeed": 1.5, "drain": 9, "minimum": 8, "trickle": 0.7,
+    "hit": 3, "kill": 12, "drift": 7, "nearMiss": 6
+  },
+  "wheelTime": 0.2
+}

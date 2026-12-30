@@ -4,6 +4,8 @@ import { segmentVsBox } from '../core/Collision.js';
 const FOOT = { distance: 4.6, height: 1.55, pitch: 0.2 };
 const DRIVE = { distance: 7.6, height: 1.5, pitch: 0.2 };
 const BOAT = { distance: 10, height: 1.7, pitch: 0.24 };
+const AIM = { distance: 2.7, height: 1.6, pitch: 0.1 };
+const SHOULDER = 0.62; // Sideways offset while aiming, so the crosshair clears the player's head.
 const RECENTER_DELAY = 1.1;
 const GAP = 0.35; // Space kept between the camera and whatever blocks it.
 const nearby = [];
@@ -21,11 +23,20 @@ export class CameraRig {
     this.deck = { road: null, height: 0 };
     this.idle = 0;
     this.shake = 0;
+    this.punch = 0;
+    this.side = 0;
     this.baseFov = camera.fov;
+    this.fov = camera.fov;
   }
 
   addShake(amount) {
     this.shake = Math.min(1, Math.max(this.shake, amount));
+  }
+
+  // Recoil and hits: a quick upward nudge and a flick of zoom.
+  kick(amount) {
+    this.pitch = Math.max(-0.35, this.pitch - amount * 0.18);
+    this.punch = Math.min(1, this.punch + amount * 3);
   }
 
   snap(yaw) {
@@ -34,17 +45,19 @@ export class CameraRig {
     this.reach = 1;
   }
 
+  // aim: null, or { zoom } (field of view while aiming, 0 for the default).
   // target: { x, y, z }. drive: { yaw, speed, boat } while in a vehicle, otherwise null.
-  update(dt, look, target, drive) {
+  update(dt, look, target, drive, aim = null, crouching = false) {
     this.idle = look.x || look.y ? 0 : this.idle + dt;
     this.yaw -= look.x;
     this.pitch = clamp(this.pitch + look.y, -0.35, 1.25);
 
-    const mode = !drive ? FOOT : drive.boat ? BOAT : DRIVE;
+    const mode = aim ? AIM : !drive ? FOOT : drive.boat ? BOAT : DRIVE;
     const ease = 1 - Math.exp(-5 * dt);
     const speed = drive ? Math.abs(drive.speed) : 0;
     this.distance += (mode.distance + speed * 0.045 - this.distance) * ease;
-    this.height += (mode.height - this.height) * ease;
+    this.height += (mode.height - (crouching ? 0.5 : 0) - this.height) * ease;
+    this.side += ((aim ? SHOULDER : 0) - this.side) * (1 - Math.exp(-9 * dt));
     // Only while rolling forward, so reversing never swings the view around.
     if (drive && this.idle > RECENTER_DELAY && drive.speed > 2) {
       const turn = Math.atan2(Math.sin(drive.yaw - this.yaw), Math.cos(drive.yaw - this.yaw));
@@ -56,9 +69,9 @@ export class CameraRig {
     const dx = -Math.sin(this.yaw) * cp * this.distance;
     const dy = Math.sin(this.pitch) * this.distance;
     const dz = -Math.cos(this.yaw) * cp * this.distance;
-    const ox = target.x;
+    const ox = target.x - Math.cos(this.yaw) * this.side;
     const oy = target.y + this.height;
-    const oz = target.z;
+    const oz = target.z + Math.sin(this.yaw) * this.side;
 
     const clear = Math.max(0.12, this.springArm(ox, oy, oz, dx, dy, dz));
     // Snap in when blocked, ease back out.
@@ -74,9 +87,12 @@ export class CameraRig {
     const jolt = () => (Math.random() - 0.5) * this.shake * 0.7;
     this.camera.position.set(x + jolt(), y + jolt(), z + jolt());
     this.camera.lookAt(ox, oy, oz);
-    const fov = this.baseFov + Math.min(14, speed * 0.28);
-    if (Math.abs(fov - this.camera.fov) > 0.05) {
-      this.camera.fov += (fov - this.camera.fov) * ease;
+    this.punch *= Math.exp(-14 * dt);
+    const rest = aim ? aim.zoom || 44 : this.baseFov + Math.min(14, speed * 0.28);
+    this.fov += (rest - this.fov) * (aim ? 1 - Math.exp(-11 * dt) : ease);
+    const fov = this.fov - this.punch * 2.5;
+    if (Math.abs(fov - this.camera.fov) > 0.02) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
   }

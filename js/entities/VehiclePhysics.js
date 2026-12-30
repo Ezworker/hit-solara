@@ -9,6 +9,7 @@ const SURFACE = {
   sand: { grip: 0.5, power: 0.7, drag: 1.6 },
   water: { grip: 0.3, power: 0.3, drag: 4 },
 };
+const RIMS = { grip: 0.42, power: 0.6, drag: 3 };
 const DROWN_TIME = 2;
 const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // FL, FR, RL, RR
 const BREAK_SPEED = 3;
@@ -29,9 +30,11 @@ export class VehiclePhysics {
     }));
     this.box = makeBox(x, z, spec.halfWidth, spec.halfLength, 0, 1);
     this.prev = {};
-    this.hit = { speed: 0, scrape: 0, front: false, rear: false, x: 0, z: 0 }; // Hardest contact since last read.
+    this.hit = { speed: 0, scrape: 0, front: false, rear: false, x: 0, z: 0, from: null }; // Hardest contact since last read.
     this.pull = 0; // Steering drift from damage.
     this.power = 1;
+    this.flat = false; // Tyres popped by a spike strip.
+    this.agility = 1; // Raised in Focus Mode, so steering stays quick while time is slow.
     this.onBreak = null; // Called with (collider, this) when a breakable prop snaps.
     this.place(x, z, yaw);
   }
@@ -125,7 +128,7 @@ export class VehiclePhysics {
       w.drop = clamp(g - y, -spec.sag, 0.22);
       if (comp > 0) {
         this.grounded++;
-        const f = Math.max(0, k * comp + (damp * (comp - Math.max(0, w.comp))) / dt);
+        const f = Math.max(0, k * comp + damp * clamp((comp - Math.max(0, w.comp)) / dt, -5, 5));
         lift += f;
         pitchForce -= f * w.z;
         rollForce += f * w.x;
@@ -156,11 +159,11 @@ export class VehiclePhysics {
     let side = this.vx * fz - this.vz * fx;
     const steerLimit = spec.maxSteer / (1 + Math.abs(forward) * spec.steerFalloff);
     const steerTarget = (input.steer + (Math.abs(forward) > 4 ? this.pull : 0)) * steerLimit;
-    this.steer = approach(this.steer, steerTarget, (Math.abs(steerTarget) < Math.abs(this.steer) ? 4 : 2.4) * dt);
+    this.steer = approach(this.steer, steerTarget, (Math.abs(steerTarget) < Math.abs(this.steer) ? 4 : 2.4) * this.agility * dt);
 
     if (this.grounded >= 2) {
       this.surface = this.world.getSurfaceTypeAt(this.x, this.z, this.y + 0.4);
-      const ground = SURFACE[this.surface];
+      const ground = this.flat ? RIMS : SURFACE[this.surface];
       const before = forward;
 
       if (input.throttle > 0) {

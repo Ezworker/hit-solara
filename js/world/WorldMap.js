@@ -47,8 +47,9 @@ function seeded(ix, iz) {
 }
 
 export class WorldMap {
-  constructor(data) {
+  constructor(data, propSpecs) {
     this.data = data;
+    this.propSpecs = propSpecs;
     this.waterLevel = data.waterLevel;
     this.districts = Object.entries(data.districts).map(([id, d]) => ({ id, ...d }));
     this.heights = new Float32Array(N * N);

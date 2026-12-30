@@ -1,6 +1,6 @@
 // The living city: owns traffic, pedestrians, damage, breakables and effects, and passes
 // events between them. main.js only talks to this class.
-import { honk } from '../core/Sfx.js';
+import { boom, honk, shout, thud } from '../core/Sfx.js';
 import { DebrisPool } from '../entities/DebrisPool.js';
 import { Particles } from '../entities/Particles.js';
 import { PedestrianPool } from '../entities/PedestrianPool.js';
@@ -9,10 +9,12 @@ import { RoadGraph } from '../world/RoadGraph.js';
 import { DamageSystem } from './DamageSystem.js';
 
 export class City {
-  // onBlast(x, z, vehicle) lets the caller shake the camera and throw the player.
-  constructor({ scene, assets, world, bubble, colliders, vehicles, population, onBlast }) {
-    Object.assign(this, { world, vehicles, onBlast });
-    const graph = new RoadGraph(world);
+  constructor({ scene, assets, world, bubble, colliders, vehicles, population }) {
+    Object.assign(this, { world, vehicles, population });
+    // Set by ActionLayer: crime(type, x, z), blast(x, z, blast, vehicle).
+    this.events = { crime() {}, blast() {} };
+    this.graph = new RoadGraph(world);
+    const { graph } = this;
     this.particles = new Particles(scene);
     this.debris = new DebrisPool(scene, assets, world);
     this.geysers = [];
@@ -28,9 +30,10 @@ export class City {
     });
     this.damage = new DamageSystem({
       vehicles, particles: this.particles, debris: this.debris, config: population.damage,
-      hooks: { explode: (v) => this.explode(v, population.damage), impact: (v, amount) => this.impact(v, amount) },
+      hooks: { explode: (v) => this.explode(v), impact: (v, amount) => this.impact(v, amount), ram: (x, z) => this.events.crime('ramPolice', x, z) },
     });
     this.sensed = [];
+    this.pedestrians.onHit = (o, v, killed) => this.runOver(o, v, killed);
     vehicles.onBreak = (box, physics) => this.breakProp(box, physics);
   }
 
@@ -60,7 +63,7 @@ export class City {
 
   honk(car) {
     const { x, y, z, box, spec } = car.physics;
-    honk(Math.hypot(x - this.view.x, z - this.view.z));
+    honk(this.distance(x, z));
     // Hazard flash on all four corners.
     for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
       const lx = sx * spec.halfWidth;
@@ -71,18 +74,45 @@ export class City {
 
   impact(vehicle, amount) {
     const { x, z } = vehicle.physics;
+    thud(amount / 30, this.distance(x, z));
     if (vehicle.driver) vehicle.driver.onRails = false;
     if (amount < 6) return;
     if (vehicle.driver) vehicle.driver.panic = 7;
     this.pedestrians.scare(x, z, 14);
   }
 
-  explode(vehicle, { blastRadius, blastPush }) {
-    const { x, z } = vehicle.physics;
-    this.pedestrians.blast(x, z, blastRadius, blastPush);
-    this.pedestrians.scare(x, z, 45);
-    this.traffic.scare(x, z, 45);
-    this.onBlast(x, z, vehicle);
+  explode(vehicle) {
+    const { x, y, z } = vehicle.physics;
+    const { blastRadius: radius, blastPush: push, blastDamage: damage, blastHurt: hurt } = this.population.damage;
+    this.blast(x, y, z, { radius, push, damage, hurt }, vehicle.byPlayer, vehicle);
+  }
+
+  // Any explosion. blast: { radius, push, damage (vehicles), hurt (people) }.
+  blast(x, y, z, blast, byPlayer, source = null) {
+    this.damage.blastEffect(x, y, z, blast.radius / 11 + 0.35);
+    boom(this.distance(x, z));
+    this.damage.pushVehicles(x, z, blast, source, byPlayer);
+    this.pedestrians.blast(x, z, blast);
+    this.scare(x, z, 45);
+    this.events.blast(x, z, blast, source);
+    if (byPlayer) this.events.crime('explosion', x, z);
+  }
+
+  runOver(o, vehicle, killed) {
+    thud(0.5, this.distance(o.x, o.z));
+    this.particles.emit('dust', 4, o.x, o.y + 0.5, o.z);
+    if (o.role === 'civ' && Math.random() < 0.6) shout(this.distance(o.x, o.z), 130 + Math.random() * 110);
+    if (vehicle.manned) this.events.crime(o.role === 'civ' ? (killed ? 'murder' : 'hitPed') : (killed ? 'copKilled' : 'copHurt'), o.x, o.z);
+  }
+
+  // Gunfire, crashes and blasts send people and drivers running.
+  scare(x, z, radius) {
+    this.pedestrians.scare(x, z, radius);
+    this.traffic.scare(x, z, radius);
+  }
+
+  distance(x, z) {
+    return Math.hypot(x - this.view.x, z - this.view.z);
   }
 
   breakProp(box, physics) {
@@ -96,11 +126,10 @@ export class City {
     if (prop.geyser) this.geysers.push({ x: prop.x, y: prop.y, z: prop.z, left: prop.geyser, due: 0 });
   }
 
-  // Empties a traffic car for the player. The driver ends up on the pavement.
-  carJack(vehicle, x, z) {
-    if (!vehicle.driver) return;
+  // Throws the driver of a traffic car onto the road. Returns the driver.
+  ejectDriver(vehicle, x, z) {
     this.traffic.detach(vehicle);
-    this.pedestrians.eject(vehicle, x, z);
+    return this.pedestrians.eject(vehicle, x, z, true);
   }
 
   // --- Update ----------------------------------------------------------------

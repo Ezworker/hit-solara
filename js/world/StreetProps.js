@@ -1,6 +1,7 @@
 // Places roadside furniture: trees, lights, signs, hydrants, bins, fences and roadworks.
 // Offsets are measured from the road edge. Pedestrians keep to 1.5 m, so furniture stays clear of that.
 const KERB = 0.65;
+const CLEARANCE = 0.4; // Nothing breakable may stand closer than this to any road surface.
 
 export function buildStreetProps(world) {
   const props = [];
@@ -63,12 +64,25 @@ export function buildStreetProps(world) {
       const pz = spot.z + spot.nx * along + spot.nz * o;
       if (!world.nearSpawn(px, pz, 4)) props.push({ type, x: px, z: pz, y: world.getTerrainHeightAt(px, pz), yaw: spot.yaw, scale: 1 });
     };
-    place('barricade', -6, 0.9);
-    place('barricade', 6, 0.9);
-    for (let k = -4; k <= 4; k += 2) place('cone', k, -0.3);
+    place('barricade', -6, 2.1);
+    place('barricade', 6, 2.1);
+    for (let k = -4; k <= 4; k += 2) place('cone', k, 0.8);
   }
 
   // Fence panels are built along local X, so turn them to run with the road.
   for (const p of props) if (p.type === 'fence') p.yaw += Math.PI / 2;
-  return props;
+  return props.filter((p) => p.type === 'palm' || isOffRoad(world, p));
+}
+
+// Checks the whole footprint, not just the centre, so long fences and barricades cannot poke into a lane.
+function isOffRoad(world, { type, x, z, yaw }) {
+  const [hw, hd] = world.propSpecs[type].half;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  for (const lx of [-hw, -hw / 2, 0, hw / 2, hw]) {
+    for (const lz of [-hd, hd]) {
+      if (world.roads.edgeDistance(x + lx * c + lz * s, z - lx * s + lz * c) < CLEARANCE) return false;
+    }
+  }
+  return true;
 }
