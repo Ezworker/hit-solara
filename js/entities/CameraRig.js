@@ -3,7 +3,9 @@ import { segmentVsBox } from '../core/Collision.js';
 
 const FOOT = { distance: 4.6, height: 1.55, pitch: 0.2 };
 const DRIVE = { distance: 7.6, height: 1.5, pitch: 0.2 };
+const BOAT = { distance: 10, height: 1.7, pitch: 0.24 };
 const RECENTER_DELAY = 1.1;
+const GAP = 0.35; // Space kept between the camera and whatever blocks it.
 const nearby = [];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -15,6 +17,8 @@ export class CameraRig {
     this.distance = FOOT.distance;
     this.height = FOOT.height;
     this.reach = 1; // Shortened when a wall is in the way.
+    this.hard = 1;
+    this.deck = { road: null, height: 0 };
     this.idle = 0;
     this.shake = 0;
     this.baseFov = camera.fov;
@@ -30,20 +34,20 @@ export class CameraRig {
     this.reach = 1;
   }
 
-  // target: { x, y, z }. drive: { yaw, speed } while in a car, otherwise null.
+  // target: { x, y, z }. drive: { yaw, speed, boat } while in a vehicle, otherwise null.
   update(dt, look, target, drive) {
     this.idle = look.x || look.y ? 0 : this.idle + dt;
     this.yaw -= look.x;
     this.pitch = clamp(this.pitch + look.y, -0.35, 1.25);
 
-    const mode = drive ? DRIVE : FOOT;
+    const mode = !drive ? FOOT : drive.boat ? BOAT : DRIVE;
     const ease = 1 - Math.exp(-5 * dt);
     const speed = drive ? Math.abs(drive.speed) : 0;
     this.distance += (mode.distance + speed * 0.045 - this.distance) * ease;
     this.height += (mode.height - this.height) * ease;
-    if (drive && this.idle > RECENTER_DELAY && speed > 2) {
-      const behind = drive.speed < -2 ? drive.yaw + Math.PI : drive.yaw;
-      const turn = Math.atan2(Math.sin(behind - this.yaw), Math.cos(behind - this.yaw));
+    // Only while rolling forward, so reversing never swings the view around.
+    if (drive && this.idle > RECENTER_DELAY && drive.speed > 2) {
+      const turn = Math.atan2(Math.sin(drive.yaw - this.yaw), Math.cos(drive.yaw - this.yaw));
       this.yaw += turn * (1 - Math.exp(-3 * dt));
       this.pitch += (mode.pitch - this.pitch) * (1 - Math.exp(-2 * dt));
     }
@@ -56,19 +60,14 @@ export class CameraRig {
     const oy = target.y + this.height;
     const oz = target.z;
 
-    let clear = 1;
-    this.colliders.query(ox + dx / 2, oz + dz / 2, this.distance / 2 + 1, nearby);
-    for (const b of nearby) {
-      // Ignore thin things like trunks, poles and rails: they would make the camera jump.
-      if (Math.min(b.hw, b.hd) < 0.5) continue;
-      clear = Math.min(clear, segmentVsBox(ox, oy, oz, dx, dy, dz, b));
-    }
-    clear = Math.max(0.12, clear * 0.92);
-    this.reach = clear < this.reach ? clear : this.reach + (clear - this.reach) * ease;
+    const clear = Math.max(0.12, this.springArm(ox, oy, oz, dx, dy, dz));
+    // Snap in when blocked, ease back out.
+    this.reach = clear < this.reach ? this.reach + (clear - this.reach) * (1 - Math.exp(-25 * dt)) : this.reach + (clear - this.reach) * ease * 0.6;
+    if (this.hard < this.reach) this.reach = this.hard; // Never inside a wall, even for one frame.
 
     const x = ox + dx * this.reach;
     const z = oz + dz * this.reach;
-    const floor = Math.max(this.world.getGroundHeightAt(x, z, target.y + 1.5), this.world.waterLevel) + 0.35;
+    const floor = Math.max(this.world.getGroundHeightAt(x, z, target.y + (drive?.boat ? 0.4 : 1.5)), this.world.waterLevel) + 0.35;
     const y = Math.max(oy + dy * this.reach, floor);
 
     this.shake *= Math.exp(-6 * dt);
@@ -80,5 +79,34 @@ export class CameraRig {
       this.camera.fov += (fov - this.camera.fov) * ease;
       this.camera.updateProjectionMatrix();
     }
+  }
+
+  // Fraction of the arm that is free. Walls block at once (this.hard). Foliage only eases it in.
+  springArm(ox, oy, oz, dx, dy, dz) {
+    const { world, colliders, distance } = this;
+    let wall = 1;
+    let leaves = 1;
+    colliders.query(ox + dx / 2, oz + dz / 2, distance / 2 + 1, nearby);
+    for (const b of nearby) {
+      const thin = Math.min(b.hw, b.hd) < 0.5;
+      // Poles, trunks and fences would only make the view jump. Bridge rails are low enough to see over.
+      if (b.prop || (thin && Math.max(b.hw, b.hd) < 1.6) || (thin && oy > b.y1)) continue;
+      const t = segmentVsBox(ox, oy, oz, dx, dy, dz, b);
+      if (t <= 0) continue; // Already inside it, e.g. standing under a tree.
+      if (b.soft && b.hw < 3) leaves = Math.min(leaves, t);
+      else wall = Math.min(wall, t);
+    }
+    // Bridge decks and overpasses are not boxes, so sample them along the arm.
+    for (let k = 1; k <= 6; k++) {
+      const t = k / 6;
+      const deck = world.roads.deckAt(ox + dx * t, oz + dz * t, Infinity, this.deck).height;
+      if (deck > oy && oy + dy * t > deck - 0.9) {
+        wall = Math.min(wall, t - 1 / 6);
+        break;
+      }
+    }
+    const trim = (t) => (t < 1 ? Math.max(0.12, t - GAP / distance) : 1);
+    this.hard = trim(wall);
+    return Math.min(this.hard, trim(leaves));
   }
 }

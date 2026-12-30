@@ -9,6 +9,12 @@ export class BubbleLoader {
     this.lastZ = Infinity;
   }
 
+  // Changes the draw distance. Takes effect on the next update.
+  setFar(far) {
+    this.far = far;
+    this.lastX = Infinity;
+  }
+
   distance(ix, iz, x, z) {
     const { size } = this;
     const dx = Math.max(ix * size - x, 0, x - (ix + 1) * size);

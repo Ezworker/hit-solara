@@ -34,7 +34,7 @@ export class PlayerController {
   }
 
   place(x, z, yaw, y = this.world.getGroundHeightAt(x, z)) {
-    Object.assign(this, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false });
+    Object.assign(this, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false, stun: 0 });
     this.savePrevious();
   }
 
@@ -47,6 +47,10 @@ export class PlayerController {
   step(dt, move, sprint, jump, cameraYaw) {
     this.savePrevious();
     if (this.vehicle) return;
+    if (this.stun > 0) {
+      this.fall(dt);
+      return;
+    }
     const tilt = Math.min(1, Math.hypot(move.x, move.y));
     const sin = Math.sin(cameraYaw);
     const cos = Math.cos(cameraYaw);
@@ -63,6 +67,23 @@ export class PlayerController {
     this.z += this.vz * dt;
     this.collide();
     this.updateHeight(dt, jump);
+  }
+
+  // Thrown by a blast, or by bailing out at speed. Gets up again when the stun runs out.
+  knock(vx, vy, vz, time) {
+    if (this.vehicle) return;
+    Object.assign(this, { vx, vy, vz, stun: time, grounded: false });
+  }
+
+  fall(dt) {
+    this.stun -= dt;
+    const slow = this.grounded || this.swimming ? Math.exp(-5 * dt) : 1;
+    this.vx *= slow;
+    this.vz *= slow;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    this.collide();
+    this.updateHeight(dt, false);
   }
 
   updateHeight(dt, jump) {
@@ -98,7 +119,7 @@ export class PlayerController {
     this.colliders.query(this.x, this.z, 1, nearby);
     for (const v of this.vehicles.vehicles) if (v.active) nearby.push(v.physics.box);
     for (const b of nearby) {
-      if (b.y0 > this.y + HEIGHT || b.y1 < this.y + STEP_UP) continue;
+      if (b.soft || b.y0 > this.y + HEIGHT || b.y1 < this.y + STEP_UP) continue;
       if (!circleVsBox(this.x, this.z, RADIUS, b, hit)) continue;
       this.x += hit.nx * hit.depth;
       this.z += hit.nz * hit.depth;
@@ -112,7 +133,7 @@ export class PlayerController {
 
   enter(vehicle) {
     this.vehicle = vehicle;
-    this.model.visible = false;
+    this.model.visible = Boolean(vehicle.spec.seat); // Only open boats show the driver.
     vehicle.physics.asleep = false;
   }
 
@@ -124,9 +145,11 @@ export class PlayerController {
     const l = spec.halfLength + 0.7;
     const spots = [[w, 0], [-w, 0], [0, -l], [0, l], [w, -l], [-w, -l], [w, l], [-w, l]];
     const at = ([lx, lz]) => [p.x + lx * box.c + lz * box.s, p.z - lx * box.s + lz * box.c];
-    const spot = spots.map(at).find(([x, z]) => this.isFree(x, z, p.y));
+    const spot = this.vehicle.isBoat
+      ? this.boatExit(p, at) ?? spots.map(at).find(([x, z]) => this.isFree(x, z, p.y - FLOAT))
+      : spots.map(at).find(([x, z]) => this.isFree(x, z, p.y));
     const [x, z] = spot ?? at([0, 0]);
-    const ground = this.world.getGroundHeightAt(x, z, p.y + 0.5);
+    const ground = this.world.getGroundHeightAt(x, z, p.y + (this.vehicle.isBoat ? 1.2 : 0.5));
     this.vehicle = null;
     this.model.visible = true;
     const y = spot ? Math.max(ground, this.world.waterLevel - FLOAT) : p.box.y1;
@@ -134,20 +157,52 @@ export class PlayerController {
     this.grounded = y <= ground + 0.01;
   }
 
+  // The nearest dry spot beside a boat: a dock, a pier or the bank.
+  boatExit(p, at) {
+    for (let r = 0.8; r <= 3.5; r += 0.9) {
+      for (let k = 0; k < 12; k++) {
+        const a = (k / 12) * Math.PI * 2;
+        const spot = at([Math.sin(a) * (p.spec.halfWidth + r), Math.cos(a) * (p.spec.halfLength + r)]);
+        const ground = this.world.getGroundHeightAt(...spot, p.y + 1.2);
+        if (ground > this.world.waterLevel - 0.2 && this.isFree(...spot, ground)) return spot;
+      }
+    }
+    return null;
+  }
+
   isFree(x, z, y) {
     if (Math.abs(this.world.getGroundHeightAt(x, z, y + 0.5) - y) > 1.2 && y > this.world.waterLevel) return false;
     this.colliders.query(x, z, 1, nearby);
     for (const v of this.vehicles.vehicles) if (v.active) nearby.push(v.physics.box);
-    return !nearby.some((b) => b.y0 < y + HEIGHT && b.y1 > y + STEP_UP && circleVsBox(x, z, RADIUS, b, hit));
+    return !nearby.some((b) => !b.soft && b.y0 < y + HEIGHT && b.y1 > y + STEP_UP && circleVsBox(x, z, RADIUS, b, hit));
   }
 
   render(alpha, dt) {
-    if (this.vehicle) return;
+    if (this.vehicle) {
+      if (this.vehicle.spec.seat) this.sit();
+      return;
+    }
     const { prev, model } = this;
     model.position.set(
       prev.x + (this.x - prev.x) * alpha, prev.y + (this.y - prev.y) * alpha, prev.z + (this.z - prev.z) * alpha);
     model.rotation.y = turnTo(prev.yaw, this.yaw, alpha);
     this.animate(dt);
+  }
+
+  sit() {
+    const { root } = this.vehicle.view.current;
+    const [x, y, z] = this.vehicle.spec.seat;
+    const b = this.bones;
+    root.updateMatrix();
+    this.model.position.set(x, y - (this.hipHeight - 0.32), z).applyMatrix4(root.matrix);
+    this.model.rotation.copy(root.rotation);
+    if (!b.hips) return;
+    b.hips.position.y = this.hipHeight;
+    b.hips.rotation.x = 0;
+    for (const n of ['leg_L', 'leg_R']) b[n]?.rotation.set(-1.45, 0, 0);
+    for (const n of ['shin_L', 'shin_R']) b[n]?.rotation.set(1.3, 0, 0);
+    for (const n of ['arm_L', 'arm_R']) b[n]?.rotation.set(-1, 0, 0);
+    for (const n of ['forearm_L', 'forearm_R']) b[n]?.rotation.set(-0.3, 0, 0);
   }
 
   animate(dt) {
@@ -159,6 +214,12 @@ export class PlayerController {
     this.phase += (this.swimming ? 4 : 2.2 + speed * 1.45) * dt;
     const swing = Math.sin(this.phase);
 
+    if (this.stun > 0.35) { // Flat on his back.
+      set(b.hips, -1.5);
+      b.hips.position.y += (0.22 - b.hips.position.y) * ease;
+      for (const n of ['arm_L', 'arm_R', 'leg_L', 'leg_R']) set(b[n], -0.4);
+      return;
+    }
     if (this.swimming) {
       set(b.hips, speed > 0.5 ? 1.1 : 0.25);
       set(b.arm_L, -1.6 + swing * 1.2);
@@ -181,6 +242,7 @@ export class PlayerController {
     set(b.arm_R, -s * stride * 0.9);
     set(b.forearm_L, -0.15 - stride * 0.9);
     set(b.forearm_R, -0.15 - stride * 0.9);
-    b.hips.position.y = this.hipHeight - (air ? 0 : Math.abs(swing) * stride * 0.05);
+    const height = this.hipHeight - (air ? 0 : Math.abs(swing) * stride * 0.05);
+    b.hips.position.y += (height - b.hips.position.y) * ease;
   }
 }

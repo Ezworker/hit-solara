@@ -1,5 +1,6 @@
 // Builds the touch HUD and swaps it between on-foot and driving layouts.
 const STEER_KEY = 'hitSolara.steerMode';
+const QUALITY_KEY = 'hitSolara.graphics';
 const ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4 6 12l10 8z"/></svg>';
 
 const MARKUP = `
@@ -23,38 +24,49 @@ const MARKUP = `
   </div>
   <div id="district" class="glass" role="status"></div>
   <div id="warning" class="glass" role="alert"></div>
+  <button id="fs-toggle" class="glass menu-toggle" type="button" aria-label="Fullscreen" aria-pressed="false">FS</button>
   <button id="dev-toggle" class="glass menu-toggle" type="button" aria-expanded="false">DEV</button>
   <button id="set-toggle" class="glass menu-toggle" type="button" aria-expanded="false">SET</button>
   <section id="set-panel" class="glass menu" aria-label="Settings" hidden>
     <strong>Steering</strong>
     <button type="button" data-steer="buttons">L/R Buttons</button>
     <button type="button" data-steer="stick">Steer Joystick</button>
+    <strong>Graphics</strong>
+    <div id="qualities" class="row"></div>
   </section>
   <section id="dev-panel" class="glass menu" aria-label="Dev teleport" hidden>
     <strong>Teleport</strong>
     <div id="teleports"></div>
+    <button id="btn-boat" type="button">Spawn boat (river)</button>
     <button id="btn-reset" type="button">Reset / flip car</button>
   </section>`;
 
-function readSteerMode() {
+// Storage is blocked in some private modes. Settings then last for one visit.
+function load(key) {
   try {
-    return localStorage.getItem(STEER_KEY) === 'stick' ? 'stick' : 'buttons';
+    return localStorage.getItem(key);
   } catch {
-    return 'buttons'; // Storage is blocked in some private modes.
+    return null;
   }
 }
 
+function save(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch { /* See load(). */ }
+}
+
 export class HUDController {
-  constructor(root, input, districts, { onTeleport, onReset }) {
+  constructor(root, input, districts, graphics, { onTeleport, onReset, onBoat, onQuality, onMessage }) {
     this.root = root;
     this.input = input;
     root.innerHTML = MARKUP;
     const $ = (id) => document.getElementById(id);
     this.el = {
-      use: $('btn-use'), sprint: $('btn-sprint'), speed: $('speedo').firstElementChild,
+      use: $('btn-use'), sprint: $('btn-sprint'), speed: $('speedo').firstElementChild, unit: $('speedo').lastElementChild,
       district: $('district'), warning: $('warning'),
     };
-    this.shown = { mph: -1, use: null, sprint: false, warning: null };
+    this.shown = { speed: -1, use: null, sprint: false, warning: null };
 
     for (const [id, action] of [['btn-use', 'use'], ['btn-exit', 'use'], ['btn-jump', 'space'], ['btn-sprint', 'sprintTap'],
       ['btn-left', 'steerLeft'], ['btn-right', 'steerRight'], ['btn-gas', 'gas'], ['btn-brake', 'brake'], ['btn-handbrake', 'handbrake']]) {
@@ -79,8 +91,49 @@ export class HUDController {
     }
     $('btn-reset').addEventListener('click', () => { this.closeMenus(); onReset(); });
 
-    this.setSteerMode(readSteerMode());
-    this.setDriving(false);
+    $('btn-boat').addEventListener('click', () => { this.closeMenus(); onBoat(); });
+    this.bindFullscreen($('fs-toggle'), onMessage);
+
+    const setQuality = (level) => {
+      for (const b of $('qualities').children) b.setAttribute('aria-pressed', String(b.dataset.level === level));
+      save(QUALITY_KEY, level);
+      onQuality(graphics.levels[level]);
+    };
+    for (const [level, { label }] of Object.entries(graphics.levels)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.dataset.level = level;
+      button.addEventListener('click', () => setQuality(level));
+      $('qualities').append(button);
+    }
+    const saved = load(QUALITY_KEY);
+    setQuality(graphics.levels[saved] ? saved : graphics.default);
+
+    this.setSteerMode(load(STEER_KEY) === 'stick' ? 'stick' : 'buttons');
+    this.setDriving(null);
+  }
+
+  bindFullscreen(button, onMessage) {
+    const page = document.documentElement;
+    button.addEventListener('click', async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      try {
+        await page.requestFullscreen({ navigationUI: 'hide' });
+      } catch { // Missing on iPhone, or refused by the browser.
+        onMessage('No fullscreen here: add the game to your home screen');
+        return;
+      }
+      try {
+        await screen.orientation.lock('landscape');
+      } catch { /* Desktop and some phones cannot lock. Fullscreen still works. */ }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      button.setAttribute('aria-pressed', String(Boolean(document.fullscreenElement)));
+    });
   }
 
   bindMenu(toggle, panel) {
@@ -105,21 +158,23 @@ export class HUDController {
     this.input.clear();
     this.root.dataset.steer = mode;
     for (const b of this.root.querySelectorAll('[data-steer]')) b.setAttribute('aria-pressed', String(b.dataset.steer === mode));
-    try {
-      localStorage.setItem(STEER_KEY, mode);
-    } catch { /* Storage is blocked: the choice lasts for this visit only. */ }
+    save(STEER_KEY, mode);
   }
 
-  setDriving(driving) {
+  // vehicle: the one being driven, or null on foot.
+  setDriving(vehicle) {
     this.input.clear();
-    this.root.dataset.mode = driving ? 'drive' : 'foot';
+    this.root.dataset.mode = vehicle ? 'drive' : 'foot';
+    this.root.dataset.kind = vehicle?.isBoat ? 'boat' : 'car';
+    this.perSecond = vehicle?.isBoat ? 1.944 : 2.237;
+    this.el.unit.textContent = vehicle?.isBoat ? 'KTS' : 'MPH';
   }
 
   setSpeed(metresPerSecond) {
-    const mph = Math.round(Math.abs(metresPerSecond) * 2.237);
-    if (mph === this.shown.mph) return;
-    this.shown.mph = mph;
-    this.el.speed.textContent = mph;
+    const value = Math.round(Math.abs(metresPerSecond) * this.perSecond);
+    if (value === this.shown.speed) return;
+    this.shown.speed = value;
+    this.el.speed.textContent = value;
   }
 
   // name of the car in reach, or null.

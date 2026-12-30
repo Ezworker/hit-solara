@@ -77,7 +77,8 @@ export class RoadNetwork {
       let end = i;
       while (end + 1 < samples.length && terrainAt(samples[end + 1].x, samples[end + 1].z) <= -0.5) end++;
       const length = samples[end].s - samples[i].s;
-      const height = Math.min(4, length * 0.035);
+      // Short river bridges are steeper, so boats fit underneath.
+      const height = Math.min(4, Math.max(length * 0.035, Math.min(1.8, length * 0.05)));
       for (let k = i; k <= end && length > 0; k++) {
         samples[k].y += height * Math.sin((Math.PI * (samples[k].s - samples[i].s)) / length) ** 2;
       }
@@ -144,7 +145,7 @@ export class RoadNetwork {
     let best = null;
     let bestD = Infinity;
     for (const road of this.roads) {
-      if (road.type === 'pier') continue;
+      if (road.flat) continue;
       for (const s of road.samples) {
         const d = (s.x - x) ** 2 + (s.z - z) ** 2;
         if (d < bestD) {

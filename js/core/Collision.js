@@ -3,7 +3,8 @@
 const CELL = 25;
 
 export function makeBox(x, z, halfW, halfD, y0, y1, yaw = 0) {
-  return { x, z, hw: halfW, hd: halfD, y0, y1, c: Math.cos(yaw), s: Math.sin(yaw), stamp: 0 };
+  // off: switched-off collider. soft: only blocks the camera. prop: set on breakable props.
+  return { x, z, hw: halfW, hd: halfD, y0, y1, c: Math.cos(yaw), s: Math.sin(yaw), stamp: 0, off: false, soft: false, prop: null };
 }
 
 // Pushes box a out of box b. Writes the direction and depth to out.
@@ -131,7 +132,7 @@ export class ColliderGrid {
         if (!cell) continue;
         for (let i = 0; i < cell.length; i++) {
           const { box } = cell[i];
-          if (box.stamp === stamp) continue;
+          if (box.off || box.stamp === stamp) continue;
           box.stamp = stamp;
           out.push(box);
         }

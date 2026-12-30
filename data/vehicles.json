@@ -16,5 +16,12 @@
     "topSpeed": 38, "reverseSpeed": 11, "accel": 7.5, "brake": 17, "grip": 12, "handbrakeGrip": 4.6,
     "maxSteer": 0.56, "steerFalloff": 0.045, "halfWidth": 1.0, "halfLength": 2.65, "height": 1.8,
     "wheelBase": 3.2, "track": 1.68, "wheelRadius": 0.42, "sag": 0.2, "damping": 0.42, "mass": 2
+  },
+  "speedboat": {
+    "name": "Speedboat", "kind": "boat",
+    "topSpeed": 30, "reverseSpeed": 5, "accel": 9, "brake": 9, "grip": 7, "turnRate": 1.15,
+    "halfWidth": 1.15, "halfLength": 3.4, "height": 1.2, "draft": 0.45,
+    "wheelBase": 4, "track": 1.6, "sag": 0.16, "mass": 1.6,
+    "seat": [0.42, 0.32, -0.25], "engine": [0, 0.7, -3]
   }
 }

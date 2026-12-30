@@ -2,6 +2,7 @@
 // Units are metres. North is -Z, east is +X. No Three.js dependency.
 import { landmarkBlocks } from './Landmarks.js';
 import { RoadNetwork } from './RoadNetwork.js';
+import { buildStreetProps } from './StreetProps.js';
 
 const GRID = 5; // Terrain cell size.
 const EXTENT = 800;
@@ -59,8 +60,9 @@ export class WorldMap {
     this.deck = { road: null, height: 0 };
     this.vehicleSpawns = data.vehicleSpawns.map((s, id) => this.placeSpawn(s, id));
     this.landmarks = data.landmarks.map((l) => ({ ...l, blocks: landmarkBlocks(l) }));
-    this.roadProps = this.buildRoadProps();
+    this.roadProps = buildStreetProps(this);
     this.chunks = new Map();
+    this.time = 0; // Simulation seconds, advanced by the main loop.
   }
 
   // --- Terrain and districts -------------------------------------------------
@@ -141,7 +143,8 @@ export class WorldMap {
 
   // --- Placement -------------------------------------------------------------
 
-  placeSpawn(spawn, id) {
+  placeSpawn(spawn, index) {
+    const id = spawn.id ?? index;
     if (spawn.exact) return { ...spawn, id };
     const r = this.roads.nearestSample(spawn.x, spawn.z);
     const off = r.half + 1.7; // Parked on the verge, facing along the road.
@@ -155,27 +158,6 @@ export class WorldMap {
   inReserve(x, z, pad) {
     return this.landmarks.some((l) =>
       Math.abs(x - l.x) < l.reserve[0] + pad && Math.abs(z - l.z) < l.reserve[1] + pad);
-  }
-
-  // Palms and poles that line roads marked with "trees".
-  buildRoadProps() {
-    const props = [];
-    for (const road of this.roads.roads) {
-      if (!road.trees) continue;
-      const every = road.trees === 'pole' ? 5 : 3;
-      for (let i = 1; i < road.samples.length - 1; i += every) {
-        const s = road.samples[i];
-        for (const side of road.trees === 'pole' ? [1] : [1, -1]) {
-          const off = (road.half + 1.6) * side;
-          const x = s.x + s.nx * off;
-          const z = s.z + s.nz * off;
-          if (this.getTerrainHeightAt(x, z) < -0.3 || this.roads.edgeDistance(x, z) < 1.2) continue;
-          if (this.nearSpawn(x, z, 5) || this.inReserve(x, z, 0)) continue;
-          props.push({ type: road.trees, x, z, y: 0, yaw: Math.atan2(-s.nz, s.nx), scale: 0.9 + ((i * 7) % 10) / 40 });
-        }
-      }
-    }
-    return props;
   }
 
   // True when a rectangle sits on flat dry land, clear of roads, landmarks and parked cars.

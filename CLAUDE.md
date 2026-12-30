@@ -19,6 +19,8 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 - Chunks use 3 LOD tiers. Outside the bubble, nothing is simulated, animated or rendered at full detail.
 - Traffic, NPCs, props and effects are pooled and bubble-scoped. Dispose geometry, materials and textures on unload.
 - Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 1.5.
+- Pool caps, draw distance, pixel ratio and shadows per quality level live in `data/graphics.json` (Low/Med/High in the SET menu).
+- Breakable props are baked into one mesh per chunk. Add new ones in `data/props.json`, never as separate meshes.
 
 ## Input and debugging
 - Landscape touch controls come first; every action also has a keyboard/mouse fallback.
@@ -41,7 +43,6 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 - HUD is DOM/CSS over the canvas and must not block touches outside its own controls.
 
 ## Planned systems (build only in their phase)
-- Third-person player; raycast/OBB vehicles with 4-tier damage; pooled traffic and NPCs.
 - Focus Mode (Eye toggle: slow-mo and highlights); 1-6 star wanted system and Police Radio.
 - 3-chapter campaign: Prologue, 16 missions, 3 heists. Offline pre-generated Edge-TTS voices.
 
@@ -50,6 +51,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 hit-solara/
 ├── index.html          # viewport, importmap, canvas, HUD markup
 ├── CLAUDE.md
+├── manifest.json       # installable PWA settings
 ├── css/                # HUD and page styles
 ├── js/
 │   ├── main.js         # entry point

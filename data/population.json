@@ -1,0 +1,23 @@
+{
+  "traffic": {
+    "types": ["sedan", "sedan", "sedan", "pickup"],
+    "paints": ["#7e98a8", "#a4502f", "#d8d5cc", "#3f5d4c", "#31425e", "#8c2f33", "#c9a94f"],
+    "cruise": { "highway": 17, "avenue": 11, "street": 9, "dirt": 7 },
+    "junctionSpeed": 6.5, "panicBoost": 1.8, "honkAfter": 3, "passAfter": 7
+  },
+  "pedestrians": {
+    "walk": [1.1, 1.8], "run": 5.6, "knockdownSpeed": 4.5, "settleTime": 4, "alertness": [0, 0.6],
+    "skins": ["#c48f68", "#8d5b3e", "#e0b18d", "#5f3d2a", "#d3a07a"],
+    "outfits": {
+      "coral":     { "shirts": ["#ff7bbf", "#ffd84d", "#43d3cf", "#ff8f5a", "#ffffff"], "pants": ["#2fa8c9", "#f2f2ea", "#e8548f"], "shorts": true, "bareArms": true },
+      "bayview":   { "shirts": ["#23272e", "#2c3444", "#3b3f45", "#1c2230"], "pants": ["#1d2026", "#262c38"] },
+      "port":      { "shirts": ["#ff8a1f", "#d7f23c"], "pants": ["#31445e", "#4a4a48"], "bareArms": false },
+      "driftwood": { "shirts": ["#4a6f9c", "#b7533c", "#d9cfb8", "#6d8a6a"], "pants": ["#37507a", "#5b5143"], "bareArms": true },
+      "riverbend": { "shirts": ["#8c3f35", "#5c7350", "#4a6f9c", "#b59b6a"], "pants": ["#37507a", "#4c4033"], "bareArms": true }
+    }
+  },
+  "damage": {
+    "threshold": 4, "frontScale": 1.7, "sideScale": 0.9, "scrape": 4,
+    "tiers": [75, 45, 15], "burnTime": 4, "blastRadius": 11, "blastPush": 13, "blastDamage": 45
+  }
+}

@@ -85,7 +85,8 @@
     { "name": "Pier 8", "type": "pier", "points": [[-215,317],[-240,425]] },
     { "name": "Pier 9", "type": "pier", "points": [[-130,337],[-148,445]] },
     { "name": "Tourist Pier", "type": "pier", "points": [[390,-115],[480,-140],[545,-158]] },
-    { "name": "Marina Dock", "type": "pier", "points": [[160,-285],[95,-290]] }
+    { "name": "Marina Dock", "type": "pier", "points": [[160,-285],[95,-290]] },
+    { "name": "Riverbend Launch", "type": "dock", "points": [[-385,-96],[-385,-142.6]] }
   ],
   "roadTypes": {
     "highway": { "width": 16, "color": "#4a4c50", "lift": 0.09, "surface": "asphalt" },
@@ -93,7 +94,8 @@
     "street": { "width": 9, "color": "#57585b", "lift": 0.07, "surface": "asphalt" },
     "runway": { "width": 26, "color": "#5d5f62", "lift": 0.06, "surface": "asphalt" },
     "dirt": { "width": 7, "color": "#94754d", "lift": 0.05, "surface": "dirt" },
-    "pier": { "width": 9, "color": "#8b6b49", "lift": 0.05, "surface": "asphalt", "flat": true }
+    "pier": { "width": 9, "color": "#8b6b49", "lift": 0.05, "surface": "asphalt", "flat": true },
+    "dock": { "width": 4, "color": "#8b6b49", "lift": 0.05, "surface": "asphalt", "flat": true }
   },
   "landmarks": [
     { "type": "motel", "x": 470, "z": 146, "reserve": [34, 30] },
@@ -104,6 +106,8 @@
     { "type": "houseboat", "x": -128, "z": 425, "reserve": [10, 10] },
     { "type": "hotel", "x": 312, "z": -165, "reserve": [24, 24] }
   ],
+  "roadworks": [[430,300],[-240,200],[300,-270],[60,-180],[-395,-330]],
+  "boatSpawn": "riverbend_launch",
   "roadblock": { "road": "Highway 101 North", "z": -440 },
   "playerSpawn": { "x": 461, "z": 164, "yaw": 1.2 },
   "vehicleSpawns": [
@@ -122,6 +126,9 @@
     { "type": "sedan", "x": -85, "z": 290 },
     { "type": "pickup", "x": -375, "z": -220 },
     { "type": "pickup", "x": -390, "z": -92 },
-    { "type": "sedan", "x": -385, "z": -400 }
+    { "type": "sedan", "x": -385, "z": -400 },
+    { "id": "riverbend_launch", "type": "speedboat", "x": -385, "z": -146.4, "yaw": 1.5708, "exact": true },
+    { "type": "speedboat", "x": -153, "z": 425, "yaw": 0.16, "exact": true },
+    { "type": "speedboat", "x": 110, "z": -296.5, "yaw": -1.5, "exact": true }
   ]
 }

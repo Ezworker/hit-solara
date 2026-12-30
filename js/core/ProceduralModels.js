@@ -16,7 +16,7 @@ function pivot(name, x, y, z, ...children) {
   const node = new THREE.Group();
   node.name = name;
   node.position.set(x, y, z);
-  node.add(...children);
+  if (children.length) node.add(...children);
   return node;
 }
 
@@ -41,9 +41,23 @@ function wheel(material, name, x, z, radius, hub) {
   return pivot(name, x, radius, z, mesh);
 }
 
-function car(material, spec, hub, body) {
+// sections: { shell, hood, bumper_F, bumper_R, lamp_L, scuffs, dents }. Pristine cars bake them into
+// one mesh. Damaged cars keep them as separate nodes, so they can pop, tilt or fall off.
+function car(material, spec, hub, damaged, sections, hinge) {
   const root = new THREE.Group();
-  root.add(pivot('body', 0, 0, 0, part(material, 'shell', body)));
+  const { shell, hood, bumper_F, bumper_R, lamp_L, scuffs, dents } = sections;
+  const body = pivot('body', 0, 0, 0);
+  if (damaged) {
+    body.add(part(material, 'shell', shell));
+    const [y, z] = hinge;
+    const lid = part(material, 'hood_mesh', hood);
+    lid.geometry.translate(0, -y, -z);
+    body.add(pivot('hood', 0, y, z, lid));
+    for (const [name, build] of Object.entries({ bumper_F, bumper_R, lamp_L, scuffs, dents })) body.add(part(material, name, build));
+  } else {
+    body.add(part(material, 'shell', (w) => [shell, hood, bumper_F, bumper_R, lamp_L].forEach((build) => build(w))));
+  }
+  root.add(body);
   const x = spec.track / 2;
   const z = spec.wheelBase / 2;
   for (const [name, sx, sz] of [['wheel_FL', 1, 1], ['wheel_FR', -1, 1], ['wheel_RL', 1, -1], ['wheel_RR', -1, -1]]) {
@@ -52,60 +66,122 @@ function car(material, spec, hub, body) {
   return root;
 }
 
+// Dark scrapes along both flanks. X is half the body width.
+function flankMarks(X, y, color, marks) {
+  return (w) => {
+    for (const side of [-1, 1]) {
+      marks.forEach(([z, h, length, dy], i) => w.box(side * X, y + dy + (i % 2) * side * 0.04, z * side, 0.03, h, length, color));
+    }
+  };
+}
+
 const GLASS = '#1d2933';
 
 function lights(w, y, front, rear, x) {
-  for (const side of [-1, 1]) {
-    w.box(side * x, y, front, 0.34, 0.2, 0.08, '#fff3cf');
-    w.box(side * x, y, rear, 0.42, 0.16, 0.08, '#d1271f');
-  }
+  w.box(-x, y, front, 0.34, 0.2, 0.08, '#fff3cf');
+  w.box(x, y, front - 0.03, 0.3, 0.17, 0.08, '#4a4a46'); // Dead lens behind lamp_L.
+  for (const side of [-1, 1]) w.box(side * x, y, rear, 0.42, 0.16, 0.08, '#d1271f');
 }
+const lampLeft = (y, front, x) => (w) => w.box(x, y, front, 0.34, 0.2, 0.08, '#fff3cf');
+const chrome = (z, y, width) => (w) => w.box(0, y, z, width, 0.14, 0.16, '#b9bdc2');
 
 const MODELS = {
-  muscle_car: (m, specs) => car(m, specs.muscle_car, '#c9ccd0', (w) => {
+  muscle_car: (m, specs, { damaged }) => {
     const yellow = '#f2b90f';
     const black = '#17181a';
-    w.box(0, 0.26, 0, 1.9, 0.3, 4.7, black, { bottom: true });
-    w.box(0, 0.42, 0, 1.96, 0.42, 4.72, yellow, { taper: 0.95, taperZ: 0.985 });
-    w.box(0, 0.8, 1.32, 1.84, 0.1, 1.95, yellow, { taper: 0.94 });
-    w.box(0, 0.8, -1.72, 1.86, 0.16, 1.15, yellow, { taper: 0.92 });
-    w.box(0, 0.84, -0.42, 1.68, 0.46, 2.05, GLASS, { taper: 0.8, taperZ: 0.6 });
-    w.box(0, 1.29, -0.42, 1.36, 0.06, 1.26, yellow);
-    for (const x of [-0.3, 0.3]) {
-      w.box(x, 0.895, 1.32, 0.3, 0.015, 1.8, black);
-      w.box(x, 1.345, -0.42, 0.3, 0.015, 1.24, black);
-      w.box(x, 0.955, -1.72, 0.3, 0.015, 1.04, black);
+    return car(m, specs.muscle_car, '#c9ccd0', damaged, {
+      shell(w) {
+        w.box(0, 0.26, 0, 1.9, 0.3, 4.7, black, { bottom: true });
+        w.box(0, 0.42, 0, 1.96, 0.42, 4.72, yellow, { taper: 0.95, taperZ: 0.985 });
+        w.box(0, 0.8, 1.32, 1.5, 0.05, 1.7, '#26282b');
+        w.box(0, 0.8, -1.72, 1.86, 0.16, 1.15, yellow, { taper: 0.92 });
+        w.box(0, 0.84, -0.42, 1.68, 0.46, 2.05, GLASS, { taper: 0.8, taperZ: 0.6 });
+        w.box(0, 1.29, -0.42, 1.36, 0.06, 1.26, yellow);
+        for (const x of [-0.3, 0.3]) {
+          w.box(x, 1.345, -0.42, 0.3, 0.015, 1.24, black);
+          w.box(x, 0.955, -1.72, 0.3, 0.015, 1.04, black);
+        }
+        for (const x of [-0.98, 0.98]) w.box(x, 0.5, 0, 0.02, 0.1, 3.9, black);
+        w.box(0, 0.98, -2.16, 1.7, 0.08, 0.34, black);
+        w.box(0, 0.5, 2.36, 1.5, 0.24, 0.06, black);
+        lights(w, 0.54, 2.39, -2.36, 0.66);
+      },
+      hood(w) {
+        w.box(0, 0.8, 1.32, 1.84, 0.1, 1.95, yellow, { taper: 0.94 });
+        for (const x of [-0.3, 0.3]) w.box(x, 0.895, 1.32, 0.3, 0.015, 1.8, black);
+        w.box(0, 0.88, 1.15, 0.62, 0.13, 0.8, black, { taper: 0.8 });
+      },
+      bumper_F: chrome(2.4, 0.3, 1.9),
+      bumper_R: chrome(-2.4, 0.3, 1.9),
+      lamp_L: lampLeft(0.54, 2.39, 0.66),
+      scuffs: flankMarks(0.98, 0.5, '#6d5a2a', [[0.9, 0.12, 1.3, 0.08], [-0.6, 0.07, 0.9, 0.2], [1.7, 0.16, 0.5, 0]]),
+      dents: flankMarks(0.985, 0.42, '#3a352b', [[0.2, 0.26, 1.1, 0.02], [-1.5, 0.2, 0.9, 0.08], [1.6, 0.3, 0.8, 0]]),
+    }, [0.8, 0.38]);
+  },
+
+  sedan: (m, specs, { paint = '#7e98a8', damaged }) => car(m, specs.sedan, '#a9adb2', damaged, {
+    shell(w) {
+      w.box(0, 0.28, 0, 1.78, 0.28, 4.5, '#202225', { bottom: true });
+      w.box(0, 0.42, 0, 1.84, 0.42, 4.52, paint, { taper: 0.95, taperZ: 0.98 });
+      w.box(0, 0.84, -1.75, 1.74, 0.06, 0.9, paint);
+      w.box(0, 0.84, 1.6, 1.4, 0.03, 1.1, '#26282b');
+      w.box(0, 0.84, -0.2, 1.64, 0.52, 2.5, GLASS, { taper: 0.82, taperZ: 0.66 });
+      w.box(0, 1.35, -0.2, 1.36, 0.07, 1.68, paint);
+      lights(w, 0.62, 2.23, -2.23, 0.66);
+    },
+    hood: (w) => w.box(0, 0.83, 1.6, 1.74, 0.08, 1.26, paint, { taper: 0.95 }),
+    bumper_F: chrome(2.28, 0.34, 1.76),
+    bumper_R: chrome(-2.28, 0.34, 1.76),
+    lamp_L: lampLeft(0.62, 2.23, 0.66),
+    scuffs: flankMarks(0.92, 0.52, '#4a4a48', [[0.8, 0.1, 1.2, 0.05], [-0.7, 0.07, 0.8, 0.16]]),
+    dents: flankMarks(0.925, 0.44, '#2f2f2e', [[0.1, 0.24, 1, 0.02], [-1.5, 0.2, 0.8, 0.06], [1.5, 0.28, 0.7, 0]]),
+  }, [0.84, 1.0]),
+
+  pickup: (m, specs, { paint = '#a4502f', damaged }) => car(m, specs.pickup, '#8d9196', damaged, {
+    shell(w) {
+      w.box(0, 0.4, 0, 1.86, 0.26, 5.2, '#202225', { bottom: true });
+      w.box(0, 0.6, 1.8, 1.96, 0.47, 1.62, paint, { taper: 0.97, taperZ: 0.98 });
+      w.box(0, 1.07, 1.8, 1.5, 0.03, 1.3, '#26282b');
+      w.box(0, 0.6, 0.2, 1.96, 0.55, 1.62, paint);
+      w.box(0, 1.15, 0.22, 1.82, 0.58, 1.56, GLASS, { taper: 0.84, taperZ: 0.72 });
+      w.box(0, 1.72, 0.22, 1.54, 0.08, 1.16, paint);
+      w.box(0, 0.6, -1.6, 1.8, 0.1, 2.0, '#3b3d40');
+      for (const x of [-0.92, 0.92]) w.box(x, 0.6, -1.6, 0.12, 0.52, 2.0, paint);
+      w.box(0, 0.6, -2.56, 1.96, 0.52, 0.1, paint);
+      lights(w, 0.8, 2.6, -2.62, 0.72);
+    },
+    hood: (w) => w.box(0, 1.06, 1.8, 1.88, 0.1, 1.6, paint, { taper: 0.95 }),
+    bumper_F: chrome(2.64, 0.46, 1.9),
+    bumper_R: chrome(-2.66, 0.42, 1.9),
+    lamp_L: lampLeft(0.8, 2.6, 0.72),
+    scuffs: flankMarks(0.985, 0.7, '#4a4038', [[0.9, 0.1, 1.2, 0.05], [-0.7, 0.08, 0.9, 0.2]]),
+    dents: flankMarks(0.99, 0.62, '#2f2a27', [[0.2, 0.26, 1, 0.02], [-1.6, 0.22, 0.9, 0.05], [1.8, 0.3, 0.7, 0]]),
+  }, [1.07, 1.02]),
+
+  speedboat: (m) => pivot('speedboat', 0, 0, 0, part(m, 'shell', (w) => {
+    const blue = '#1f5fae';
+    const white = '#f1f3f4';
+    // Hull: straight stern section, then two sections narrowing to the bow.
+    w.box(0, -0.42, -1.2, 1.5, 0.5, 4.2, blue, { bottom: true });
+    w.box(0, 0.05, -1.2, 2.2, 0.36, 4.2, white);
+    w.box(0, -0.36, 1.45, 1.15, 0.45, 1.3, blue, { bottom: true });
+    w.box(0, 0.08, 1.45, 1.86, 0.36, 1.3, white, { slope: 0.08 });
+    w.box(0, -0.2, 2.6, 0.6, 0.36, 1.2, blue, { bottom: true, slope: 0.12 });
+    w.box(0, 0.15, 2.6, 1.16, 0.34, 1.2, white, { slope: 0.1 });
+    w.box(0, 0.24, 3.3, 0.5, 0.28, 0.5, white, { slope: 0.06 });
+    for (const x of [-1.11, 1.11]) w.box(x, 0.14, -1.2, 0.02, 0.12, 4.1, blue);
+    w.box(0, 0.43, 2.2, 0.36, 0.05, 1.9, blue, { slope: 0.1 });
+    // Open cockpit: dark floor, seats, windshield, twin outboards.
+    w.box(0, 0.36, -0.8, 1.7, 0.06, 2.6, '#33414f');
+    for (const x of [-0.42, 0.42]) {
+      w.box(x, 0.4, -0.35, 0.56, 0.2, 0.5, '#e9e4d8');
+      w.box(x, 0.4, -0.68, 0.56, 0.62, 0.14, '#e9e4d8');
+      w.box(x * 0.9, 0, -3.42, 0.42, 0.85, 0.46, '#2c3036', { taper: 0.8 });
     }
-    w.box(0, 0.88, 1.15, 0.62, 0.13, 0.8, black, { taper: 0.8 });
-    for (const x of [-0.98, 0.98]) w.box(x, 0.5, 0, 0.02, 0.1, 3.9, black);
-    w.box(0, 0.98, -2.16, 1.7, 0.08, 0.34, black);
-    w.box(0, 0.5, 2.36, 1.5, 0.24, 0.06, black);
-    w.box(0, 0.3, 2.4, 1.9, 0.14, 0.14, '#b9bdc2');
-    w.box(0, 0.3, -2.4, 1.9, 0.14, 0.14, '#b9bdc2');
-    lights(w, 0.54, 2.39, -2.36, 0.66);
-  }),
-
-  sedan: (m, specs) => car(m, specs.sedan, '#a9adb2', (w) => {
-    const paint = '#7e98a8';
-    w.box(0, 0.28, 0, 1.78, 0.28, 4.5, '#202225', { bottom: true });
-    w.box(0, 0.42, 0, 1.84, 0.48, 4.52, paint, { taper: 0.95, taperZ: 0.98 });
-    w.box(0, 0.88, -0.2, 1.64, 0.48, 2.5, GLASS, { taper: 0.82, taperZ: 0.66 });
-    w.box(0, 1.35, -0.2, 1.36, 0.07, 1.68, paint);
-    lights(w, 0.62, 2.23, -2.23, 0.66);
-  }),
-
-  pickup: (m, specs) => car(m, specs.pickup, '#8d9196', (w) => {
-    const paint = '#a4502f';
-    w.box(0, 0.4, 0, 1.86, 0.26, 5.2, '#202225', { bottom: true });
-    w.box(0, 0.6, 1.8, 1.96, 0.55, 1.62, paint, { taper: 0.95, taperZ: 0.96 });
-    w.box(0, 0.6, 0.2, 1.96, 0.55, 1.62, paint);
-    w.box(0, 1.15, 0.22, 1.82, 0.58, 1.56, GLASS, { taper: 0.84, taperZ: 0.72 });
-    w.box(0, 1.72, 0.22, 1.54, 0.08, 1.16, paint);
-    w.box(0, 0.6, -1.6, 1.8, 0.1, 2.0, '#3b3d40');
-    for (const x of [-0.92, 0.92]) w.box(x, 0.6, -1.6, 0.12, 0.52, 2.0, paint);
-    w.box(0, 0.6, -2.56, 1.96, 0.52, 0.1, paint);
-    lights(w, 0.8, 2.6, -2.62, 0.72);
-  }),
+    w.box(0, 0.4, -1.75, 1.6, 0.3, 0.5, '#e9e4d8');
+    w.box(0, 0.4, 0.62, 1.75, 0.5, 0.08, '#5d7f96', { taper: 0.86 });
+    for (const x of [-0.86, 0.86]) w.box(x, 0.4, 0.2, 0.05, 0.36, 0.86, '#5d7f96');
+  })),
 
   mathew: (m) => {
     const denim = '#4a6f9c';
@@ -166,6 +242,76 @@ const MODELS = {
     w.box(0, 0.3, 0, 3.2, 0.8, 0.5, '#c6c4bd', { taper: 1, taperZ: 0.5 });
   }),
 
+  streetlight: (m) => part(m, 'streetlight', (w) => {
+    w.box(0, 0, 0, 0.34, 0.5, 0.34, '#4d5358');
+    w.box(0, 0.4, 0, 0.16, 6, 0.16, '#6a7177', { taper: 0.7 });
+    w.box(0.8, 6.3, 0, 1.8, 0.1, 0.12, '#6a7177');
+    w.box(1.5, 6.2, 0, 0.6, 0.12, 0.26, '#fff0c4', { bottom: true });
+  }),
+
+  stop_sign: (m) => part(m, 'stop_sign', (w) => {
+    w.box(0, 0, 0, 0.08, 2.3, 0.08, '#a7adb1');
+    // Octagon: three stacked slabs. The red face looks back at arriving traffic.
+    for (const [z, color] of [[-0.075, '#c4201d'], [-0.05, '#9aa0a4']]) {
+      w.box(0, 1.85, z, 0.4, 0.2, 0.025, color, { bottom: true });
+      w.box(0, 2.02, z, 0.76, 0.4, 0.025, color, { bottom: true });
+      w.box(0, 2.39, z, 0.4, 0.2, 0.025, color);
+    }
+    w.box(0, 2.15, -0.09, 0.56, 0.14, 0.02, '#f3f1ec');
+  }),
+
+  hydrant: (m) => part(m, 'hydrant', (w) => {
+    w.box(0, 0, 0, 0.42, 0.1, 0.42, '#8f2019');
+    w.box(0, 0.1, 0, 0.28, 0.5, 0.28, '#c62f25');
+    w.box(0, 0.6, 0, 0.36, 0.08, 0.36, '#8f2019');
+    w.box(0, 0.68, 0, 0.26, 0.18, 0.26, '#c62f25', { taper: 0.5 });
+    w.box(0, 0.36, 0, 0.52, 0.14, 0.14, '#a5271f');
+    w.box(0, 0.34, 0.16, 0.16, 0.18, 0.14, '#a5271f');
+  }),
+
+  trash_can: (m) => part(m, 'trash_can', (w) => {
+    w.box(0, 0, 0, 0.56, 0.85, 0.56, '#4a5a50', { taper: 1.12 });
+    w.box(0, 0.85, 0, 0.68, 0.12, 0.68, '#36423b', { taper: 0.8 });
+  }),
+
+  fence: (m) => part(m, 'fence', (w) => {
+    for (const y of [0.28, 0.76]) w.box(0, y, 0, 3, 0.1, 0.05, '#8a6844');
+    for (let i = 0; i < 9; i++) w.box(-1.36 + i * 0.34, 0, 0.04, 0.2, 1.02 + (i % 3) * 0.05, 0.04, i % 2 ? '#a57f52' : '#97744a');
+  }),
+
+  cone: (m) => part(m, 'cone', (w) => {
+    w.box(0, 0, 0, 0.44, 0.05, 0.44, '#d9551a');
+    w.box(0, 0.05, 0, 0.3, 0.28, 0.3, '#f26a1f', { taper: 0.72 });
+    w.box(0, 0.33, 0, 0.216, 0.14, 0.216, '#f6f3ec', { taper: 0.76 });
+    w.box(0, 0.47, 0, 0.164, 0.2, 0.164, '#f26a1f', { taper: 0.4 });
+  }),
+
+  bumper: (m) => part(m, 'bumper', chrome(0, 0, 1.85)),
+
+  // Pedestrian body parts, tinted per person. Limbs hang from their joint at the origin.
+  pedestrian: (m) => {
+    const root = new THREE.Group();
+    const add = (name, build) => root.add(part(m, name, build));
+    add('torso', (w) => {
+      w.box(0, 0, 0, 0.34, 0.12, 0.2, '#9a9a9a');
+      w.box(0, 0.1, 0, 0.38, 0.44, 0.23, '#ffffff', { taper: 1.12 });
+      w.box(0, 0.3, 0, 0.42, 0.06, 0.25, '#d8d8d8');
+    });
+    add('head', (w) => {
+      w.box(0, 0, 0, 0.12, 0.08, 0.12, '#ffffff');
+      w.box(0, 0.06, 0.01, 0.2, 0.24, 0.21, '#ffffff');
+      w.box(0, 0.24, -0.01, 0.22, 0.09, 0.23, '#3f3027');
+      w.box(0, 0.12, -0.1, 0.21, 0.14, 0.05, '#3f3027');
+    });
+    add('arm', (w) => w.box(0, -0.56, 0, 0.1, 0.56, 0.11, '#ffffff'));
+    add('thigh', (w) => w.box(0, -0.42, 0, 0.15, 0.42, 0.16, '#ffffff'));
+    add('shin', (w) => {
+      w.box(0, -0.36, 0, 0.13, 0.36, 0.14, '#ffffff');
+      w.box(0, -0.44, 0.04, 0.14, 0.09, 0.26, '#3a332e');
+    });
+    return root;
+  },
+
   barricade: (m) => part(m, 'barricade', (w) => {
     for (const x of [-1.4, 1.4]) w.box(x, 0, 0, 0.14, 2.2, 0.5, '#e8e6df', { taperZ: 0.3 });
     for (const y of [0.7, 1.5]) {
@@ -177,6 +323,7 @@ const MODELS = {
 
 export const MODEL_NAMES = Object.keys(MODELS);
 
-export function buildProcedural(name, material, specs) {
-  return MODELS[name](material, specs);
+// options: { paint, damaged } for cars.
+export function buildProcedural(name, material, specs, options = {}) {
+  return MODELS[name](material, specs, options);
 }

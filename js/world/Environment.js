@@ -6,7 +6,6 @@ const SUN = new THREE.Vector3(60, 85, 45);
 
 export function createEnvironment(scene, { waterLevel, seabed, bubble }) {
   scene.background = new THREE.Color(SKY);
-  // Fully fogged before the far radius, so chunks never pop in or out in view.
   scene.fog = new THREE.Fog(SKY, 170, bubble.far - 10);
   scene.add(new THREE.HemisphereLight('#dceeff', '#a39474', 1.7));
 
@@ -26,6 +25,12 @@ export function createEnvironment(scene, { waterLevel, seabed, bubble }) {
   scene.add(water, deep);
 
   return {
+    // Fog closes in just before the far radius, so chunks never pop in or out in view.
+    setQuality({ far, shadows }) {
+      scene.fog.near = far * 0.4;
+      scene.fog.far = far - 10;
+      sun.castShadow = shadows;
+    },
     follow(x, z) {
       // Snapped, so shadow edges do not shimmer while moving.
       const sx = Math.round(x / 4) * 4;

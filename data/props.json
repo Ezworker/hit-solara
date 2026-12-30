@@ -1,0 +1,12 @@
+{
+  "tree":        { "half": [0.3, 0.3],   "height": 5,   "shadow": true, "canopy": [1.7, 1.8, 5.6] },
+  "palm":        { "half": [0.25, 0.25], "height": 7,   "shadow": true },
+  "pole":        { "half": [0.18, 0.18], "height": 8.6, "breakable": true, "slow": 0.05 },
+  "streetlight": { "half": [0.14, 0.14], "height": 6.6, "breakable": true, "slow": 0.04 },
+  "stop_sign":   { "half": [0.1, 0.1],   "height": 2.6, "breakable": true, "slow": 0.02 },
+  "hydrant":     { "half": [0.22, 0.22], "height": 0.9, "breakable": true, "slow": 0.04, "geyser": 8 },
+  "trash_can":   { "half": [0.32, 0.32], "height": 1,   "breakable": true, "slow": 0.02 },
+  "fence":       { "half": [1.5, 0.08],  "height": 1.1, "breakable": true, "slow": 0.03, "splinters": true },
+  "cone":        { "half": [0.2, 0.2],   "height": 0.7, "breakable": true, "slow": 0.01 },
+  "barricade":   { "half": [1.55, 0.25], "height": 2.2, "breakable": true, "slow": 0.03, "splinters": true }
+}

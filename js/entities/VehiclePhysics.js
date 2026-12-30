@@ -11,6 +11,7 @@ const SURFACE = {
 };
 const DROWN_TIME = 2;
 const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // FL, FR, RL, RR
+const BREAK_SPEED = 3;
 const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: true };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -28,6 +29,10 @@ export class VehiclePhysics {
     }));
     this.box = makeBox(x, z, spec.halfWidth, spec.halfLength, 0, 1);
     this.prev = {};
+    this.hit = { speed: 0, scrape: 0, front: false, rear: false, x: 0, z: 0 }; // Hardest contact since last read.
+    this.pull = 0; // Steering drift from damage.
+    this.power = 1;
+    this.onBreak = null; // Called with (collider, this) when a breakable prop snaps.
     this.place(x, z, yaw);
   }
 
@@ -37,9 +42,11 @@ export class VehiclePhysics {
       x, y, z, yaw, vx: 0, vy: 0, vz: 0, yawRate: 0,
       pitch: 0, roll: 0, pitchRate: 0, rollRate: 0,
       steer: 0, spin: 0, speed: 0, grounded: 4, surface: 'asphalt',
-      waterTime: 0, dead: false, inWater: false, drifting: false, impact: 0, asleep: false,
+      waterTime: 0, dead: false, flooded: false, inWater: false, drifting: false, impact: 0, asleep: false,
     });
     for (const w of this.wheels) { w.comp = this.spec.sag; w.drop = 0; }
+    this.hit.speed = 0;
+    this.hit.scrape = 0;
     this.syncBox();
     this.savePrevious();
   }
@@ -89,13 +96,13 @@ export class VehiclePhysics {
       return;
     }
     this.waterTime += dt;
-    if (this.waterTime >= DROWN_TIME) this.dead = true;
+    if (this.waterTime >= DROWN_TIME) this.dead = this.flooded = true;
     const drag = Math.exp(-2.2 * dt);
     this.vx *= drag;
     this.vz *= drag;
     this.yawRate *= drag;
     // Bobs at first, then sinks once the engine is dead.
-    const target = this.dead ? -1.1 : (waterLevel - 0.5 - this.y) * 1.5;
+    const target = this.flooded ? -1.1 : (waterLevel - 0.5 - this.y) * 1.5;
     this.vy += (target - this.vy) * Math.min(1, 5 * dt) + GRAVITY * dt;
   }
 
@@ -148,7 +155,7 @@ export class VehiclePhysics {
     let forward = this.vx * fx + this.vz * fz;
     let side = this.vx * fz - this.vz * fx;
     const steerLimit = spec.maxSteer / (1 + Math.abs(forward) * spec.steerFalloff);
-    const steerTarget = input.steer * steerLimit;
+    const steerTarget = (input.steer + (Math.abs(forward) > 4 ? this.pull : 0)) * steerLimit;
     this.steer = approach(this.steer, steerTarget, (Math.abs(steerTarget) < Math.abs(this.steer) ? 4 : 2.4) * dt);
 
     if (this.grounded >= 2) {
@@ -158,7 +165,7 @@ export class VehiclePhysics {
 
       if (input.throttle > 0) {
         if (forward < -0.5) forward += spec.brake * input.throttle * dt;
-        else forward += spec.accel * input.throttle * ground.power * Math.max(0, 1 - (forward / spec.topSpeed) ** 2) * dt;
+        else forward += spec.accel * this.power * input.throttle * ground.power * Math.max(0, 1 - (forward / spec.topSpeed) ** 2) * dt;
       }
       if (input.brake > 0) {
         if (forward > 0.5) forward = Math.max(0, forward - spec.brake * input.brake * Math.max(0.6, ground.grip) * dt);
@@ -191,7 +198,13 @@ export class VehiclePhysics {
     this.syncBox();
     colliders.query(this.x, this.z, spec.halfLength + 0.5, nearby);
     for (const b of nearby) {
-      if (b.y0 > box.y1 || b.y1 < box.y0 || !boxVsBox(box, b, hit)) continue;
+      if (b.soft || b.y0 > box.y1 || b.y1 < box.y0 || !boxVsBox(box, b, hit)) continue;
+      if (b.prop && this.onBreak && Math.hypot(this.vx, this.vz) > BREAK_SPEED) {
+        this.onBreak(b, this);
+        this.vx *= 1 - b.prop.slow;
+        this.vz *= 1 - b.prop.slow;
+        continue;
+      }
       this.x += hit.nx * hit.depth;
       this.z += hit.nz * hit.depth;
       this.bounce(hit.nx, hit.nz, 0, 0, 0);
@@ -221,6 +234,9 @@ export class VehiclePhysics {
     // Light scrape friction, so side-swipes keep sliding along the wall.
     const slow = 1 - Math.min(0.25, -into * 0.012);
     const along = this.vx * -nz + this.vz * nx;
+    const { hit: h } = this;
+    h.scrape = Math.max(h.scrape, Math.abs(along));
+    if (-into > h.speed) Object.assign(h, { speed: -into, front: b < -0.5, rear: b > 0.5, x: this.x + rx, z: this.z + rz });
     this.vx -= -nz * along * (1 - slow);
     this.vz -= nx * along * (1 - slow);
     this.impact = Math.max(this.impact, -into);
@@ -228,10 +244,37 @@ export class VehiclePhysics {
     return j;
   }
 
-  // Resolves this car against another. Both get pushed.
+  // Cheap movement for traffic that follows its lane: no springs, no wall checks.
+  glide(dt, speed, yawRate) {
+    this.savePrevious();
+    this.yaw += yawRate * dt;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    this.vx = fx * speed;
+    this.vz = fz * speed;
+    this.vy = 0;
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    const half = this.spec.wheelBase / 2;
+    const front = this.world.getGroundHeightAt(this.x + fx * half, this.z + fz * half, this.y + 0.5);
+    const rear = this.world.getGroundHeightAt(this.x - fx * half, this.z - fz * half, this.y + 0.5);
+    this.y += ((front + rear) / 2 - this.y) * Math.min(1, 14 * dt);
+    this.pitch += (Math.atan2(rear - front, half * 2) - this.pitch) * Math.min(1, 10 * dt);
+    this.roll += (speed * yawRate * 0.008 - this.roll) * Math.min(1, 6 * dt);
+    this.steer = Math.atan2(yawRate * half * 2, Math.max(3, speed));
+    this.yawRate = yawRate;
+    this.speed = speed;
+    this.spin += (speed / this.spec.wheelRadius) * dt;
+    this.pitchRate = this.rollRate = 0;
+    this.grounded = 4;
+    for (const w of this.wheels) { w.drop = 0; w.comp = this.spec.sag; }
+    this.syncBox();
+  }
+
+  // Resolves this car against another. Both get pushed. Returns true on contact.
   collideWith(other) {
-    if (this.box.y0 > other.box.y1 || other.box.y0 > this.box.y1) return;
-    if (!boxVsBox(this.box, other.box, hit)) return;
+    if (this.box.y0 > other.box.y1 || other.box.y0 > this.box.y1) return false;
+    if (!boxVsBox(this.box, other.box, hit)) return false;
     const { nx, nz, depth } = hit;
     const share = other.spec.mass / (this.spec.mass + other.spec.mass);
     this.x += nx * depth * share;
@@ -244,5 +287,6 @@ export class VehiclePhysics {
     this.syncBox();
     other.syncBox();
     other.asleep = false;
+    return true;
   }
 }

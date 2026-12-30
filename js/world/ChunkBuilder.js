@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { GeometryWriter } from '../core/GeometryWriter.js';
 import { makeBox } from '../core/Collision.js';
+import { mergeGeometry } from '../core/mergeGeometry.js';
 
-const PROP_RADIUS = { tree: 0.3, palm: 0.25, pole: 0.18 };
-const PROP_HEIGHT = { tree: 5, palm: 7, pole: 8.6 };
 const RAIL_HEIGHT = 0.95;
 const dummy = new THREE.Object3D();
 const matrix = new THREE.Matrix4();
 
 export class ChunkBuilder {
-  constructor(world, assets) {
+  constructor(world, assets, propSpecs) {
     this.world = world;
+    this.propSpecs = propSpecs;
     this.assets = assets;
     this.size = world.data.chunkSize;
     // Road segments grouped by the chunk that holds their midpoint.
@@ -28,24 +28,33 @@ export class ChunkBuilder {
   build(ix, iz, tier) {
     const data = this.world.getChunkData(ix, iz);
     const segments = this.segments.get(`${ix},${iz}`) ?? [];
-    const ground = new GeometryWriter();
-    const solids = new GeometryWriter();
-    const colliders = [];
     const full = tier === 0;
+    const solids = new GeometryWriter();
+    const ground = full ? new GeometryWriter() : solids; // Distant chunks are a single mesh.
+    const colliders = [];
 
     this.addTerrain(ground, ix, iz, full ? 5 : 10);
     for (const seg of segments) this.addRoad(ground, solids, colliders, seg, full);
     for (const b of data.blocks) {
       if (!full && b.w * b.h < 12) continue;
       solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, { windows: b.windows && full, bottom: full && b.y > 0 });
-      if (full && b.solid) colliders.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y - 1, b.y + b.h));
+      if (!full) continue;
+      if (b.solid) colliders.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y - 1, b.y + b.h));
+      else if (b.w > 4 && b.d > 4 && b.h > 2.5) { // Upper storeys only matter to the camera.
+        const box = makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y, b.y + b.h);
+        box.soft = true;
+        colliders.push(box);
+      }
     }
     if (!full) this.addTreeSilhouettes(solids, data.props);
     if (ground.empty && solids.empty) return null;
 
     const group = new THREE.Group();
     const owned = [];
-    for (const [writer, material, casts] of [[ground, this.assets.materials.ground, false], [solids, this.assets.materials.solid, full]]) {
+    const { materials } = this.assets;
+    const layers = [[solids, materials.solid, full]];
+    if (full) layers.push([ground, materials.ground, false]);
+    for (const [writer, material, casts] of layers) {
       if (writer.empty) continue;
       const mesh = new THREE.Mesh(writer.build(), material);
       mesh.castShadow = casts;
@@ -155,7 +164,8 @@ export class ChunkBuilder {
     if (i % 4 !== 0) return;
     const under = this.world.roads.edgeDistance(x, z, (other, h) => other !== seg.road && h < y - 2);
     if (under < 1.6) return;
-    if (terrain > this.world.waterLevel && y - terrain < 3) return;
+    // None under low bridges: over land they look odd, over the river boats need the gap.
+    if (y < 2.4 && !seg.road.flat) return;
     solids.box(x, terrain - 0.5, z, 2, y - terrain, 1.4, '#83858a', { yaw });
     if (full) colliders.push(makeBox(x, z, 1, 0.7, terrain, y - 0.6, yaw));
   }
@@ -164,7 +174,7 @@ export class ChunkBuilder {
     const { road } = seg;
     const lift = road.lift + 0.02;
     // No markings inside junctions.
-    const other = (r, h) => r !== road && r.type !== 'pier' && Math.abs(h - my) < 1.5;
+    const other = (r, h) => r !== road && !r.flat && Math.abs(h - my) < 1.5;
     if (this.world.roads.edgeDistance(mx, mz, other) < 3) return;
     const line = (off, w, color, t0, t1) => this.strip(ground, seg, off - w / 2, off + w / 2, lift, color, t0, t1);
     if (road.type === 'highway') {
@@ -178,7 +188,7 @@ export class ChunkBuilder {
       line(0, 0.16, '#d9b04a', 0.15, 0.65);
     } else if (road.type === 'runway') {
       line(0, 0.7, '#e4e4e0', 0.1, 0.7);
-    } else if (road.type === 'pier') {
+    } else if (road.flat) {
       for (let t = 0.1; t < 1; t += 0.2) line(0, road.width, '#775a3c', t, t + 0.02);
     }
   }
@@ -193,30 +203,77 @@ export class ChunkBuilder {
     }
   }
 
-  // One InstancedMesh per prop type, so a forest costs a single draw call.
+  // Trees are instanced. Everything breakable is baked into one mesh per chunk.
   addProps(group, owned, colliders, props) {
     const byType = new Map();
+    const breakables = [];
     for (const p of props) {
+      const spec = this.propSpecs[p.type];
+      const box = makeBox(p.x, p.z, ...spec.half, p.y - 0.5, p.y + spec.height * p.scale, p.yaw);
+      colliders.push(box);
+      if (spec.breakable) {
+        breakables.push({ p, box, spec });
+        continue;
+      }
+      if (spec.canopy) {
+        const [r, y0, y1] = spec.canopy;
+        const leaves = makeBox(p.x, p.z, r * p.scale, r * p.scale, p.y + y0, p.y + y1 * p.scale, p.yaw);
+        leaves.soft = true;
+        colliders.push(leaves);
+      }
       if (!byType.has(p.type)) byType.set(p.type, []);
       byType.get(p.type).push(p);
-      const r = PROP_RADIUS[p.type];
-      colliders.push(makeBox(p.x, p.z, r, r, p.y - 0.5, p.y + PROP_HEIGHT[p.type] * p.scale));
     }
     for (const [type, list] of byType) {
       for (const part of this.assets.getInstanceParts(type)) {
         const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
-        list.forEach((p, i) => {
-          dummy.position.set(p.x, p.y, p.z);
-          dummy.rotation.set(0, p.yaw, 0);
-          dummy.scale.setScalar(p.scale);
-          dummy.updateMatrix();
-          mesh.setMatrixAt(i, matrix.multiplyMatrices(dummy.matrix, part.matrix));
-        });
+        list.forEach((p, i) => mesh.setMatrixAt(i, this.propMatrix(p, part)));
         mesh.castShadow = true;
         mesh.computeBoundingSphere();
         group.add(mesh);
         owned.push(mesh); // Frees the instance buffer. Geometry stays shared.
       }
+    }
+    this.addBreakables(group, owned, breakables);
+  }
+
+  propMatrix(p, part) {
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.setScalar(p.scale);
+    dummy.updateMatrix();
+    return matrix.multiplyMatrices(dummy.matrix, part.matrix);
+  }
+
+  // Sets box.prop = { type, x, y, z, yaw, scale, slow, hide() } on every breakable collider.
+  addBreakables(group, owned, list) {
+    const byMaterial = new Map();
+    for (const { p, box, spec } of list) {
+      const ranges = [];
+      box.prop = {
+        ...p, slow: spec.slow, geyser: spec.geyser, splinters: spec.splinters,
+        // Collapses this prop's vertices inside the shared mesh.
+        hide() {
+          for (const { mesh, start, count } of ranges) {
+            const { position } = mesh.geometry.attributes;
+            position.array.fill(0, start * 3, (start + count) * 3);
+            position.addUpdateRange(start * 3, count * 3);
+            position.needsUpdate = true;
+          }
+        },
+      };
+      for (const part of this.assets.getInstanceParts(p.type)) {
+        if (!byMaterial.has(part.material)) byMaterial.set(part.material, []);
+        byMaterial.get(part.material).push({ geometry: part.geometry, matrix: this.propMatrix(p, part).clone(), ranges });
+      }
+    }
+    for (const [material, items] of byMaterial) {
+      const { geometry, ranges } = mergeGeometry(items);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      group.add(mesh);
+      owned.push(geometry);
+      ranges.forEach((range, i) => items[i].ranges.push({ mesh, ...range }));
     }
   }
 }

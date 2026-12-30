@@ -156,6 +156,7 @@ button {
 #hud [hidden] { display: none; }
 #hud[data-mode="foot"] .drive-only,
 #hud[data-mode="drive"] .foot-only,
+#hud[data-kind="boat"] #btn-handbrake,
 #hud[data-steer="stick"] .steer-buttons,
 #hud[data-steer="buttons"] #steer-stick { display: none; }
 
@@ -260,6 +261,8 @@ button {
 .menu-toggle { position: absolute; top: var(--edge-top); }
 #set-toggle { right: calc(var(--edge-right) + 78px); }
 #dev-toggle { right: calc(var(--edge-right) + 142px); }
+#fs-toggle { right: calc(var(--edge-right) + 206px); }
+#fs-toggle[aria-pressed="true"] { border-color: #ffc43d; }
 
 .menu {
   position: absolute;
@@ -284,6 +287,8 @@ button {
 
 .menu button[aria-pressed="true"] { border-color: #ffc43d; background: rgba(255, 196, 61, 0.25); }
 #teleports { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.menu .row { display: flex; gap: 6px; }
+.menu .row button { flex: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   #district, #warning { transition: none; }
