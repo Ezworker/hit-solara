@@ -32,7 +32,7 @@ export class ActionLayer {
     this.target = { x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, vehicle: null, crouching: false, stunned: false, body: null };
     this.routes = new RouteFinder(city.graph);
 
-    this.voice = new VoiceSystem(data.lines, data.audio.clips, (line, seconds) => {
+    this.voice = new VoiceSystem(data.lines, data.audio, (line, seconds) => {
       if (line.channel === 'police_radio') hud.showDispatch(line.speaker, line.text, seconds);
       else hud.showSubtitle(line.speaker, line.text, seconds);
     });

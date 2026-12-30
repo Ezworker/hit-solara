@@ -1,6 +1,7 @@
 {
-  "ending": "Chapter 2 complete. Next: Chapter 3, High Tide.",
-  "order": ["prologue", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10"],
+  "ending": "Campaign complete. Replay any mission or ending from your phone.",
+  "credits": [["Starring", ["Mathew Turner", "Ellie Monroe", "Ray Mercer"]], ["With", ["Dex and the Rookie", "Big Lou", "Nico and Junior", "Vega and Cobb"]], ["Against", ["Viktor", "Agent Marcus Hale", "Victor Halvorsen"]], ["Solara Coast", ["Driftwood Key", "Coral Strip", "Bayview Core", "Port Solara", "Riverbend"]], ["Also appearing", ["One raccoon"]], ["Made with", ["three.js", "Microsoft Edge neural voices"]]],
+  "order": ["prologue", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "m13", "m14", "m15", "m16"],
   "toughness": 0.55,
   "carToughness": 0.3,
   "patience": 2.5,
@@ -14,7 +15,11 @@
     "ellie": {"gun": "pistol", "health": 320, "heal": 4, "run": 7.2, "range": 36, "keep": 14, "rate": [0.55, 1], "damage": 15, "accuracy": 0.5, "cover": 0.7, "vehicleDamage": 2.2},
     "ray": {"gun": "shotgun", "health": 300, "heal": 3, "run": 6.4, "range": 27, "keep": 10, "rate": [1.2, 1.9], "damage": 34, "accuracy": 0.5, "cover": 0.75, "vehicleDamage": 4},
     "dex": {"name": "Dex", "gun": null, "health": 320, "heal": 6, "run": 7, "range": 0, "keep": 10, "rate": [1, 2], "damage": 0, "accuracy": 0, "cover": 0.8, "vehicleDamage": 0},
-    "rookie": {"name": "the rookie", "gun": null, "health": 320, "heal": 6, "run": 7, "range": 0, "keep": 10, "rate": [1, 2], "damage": 0, "accuracy": 0, "cover": 0.8, "vehicleDamage": 0}
+    "rookie": {"name": "the rookie", "gun": null, "health": 320, "heal": 6, "run": 7, "range": 0, "keep": 10, "rate": [1, 2], "damage": 0, "accuracy": 0, "cover": 0.8, "vehicleDamage": 0},
+    "nico": {"name": "Nico", "gun": null, "health": 340, "heal": 3, "run": 6.4, "range": 0, "keep": 10, "rate": [1.2, 1.9], "damage": 0, "accuracy": 0.5, "cover": 0.75, "vehicleDamage": 0},
+    "junior": {"name": "Junior", "gun": null, "health": 340, "heal": 3, "run": 6.4, "range": 0, "keep": 10, "rate": [1.2, 1.9], "damage": 0, "accuracy": 0.5, "cover": 0.75, "vehicleDamage": 0},
+    "vega": {"name": "Vega", "gun": "rifle", "health": 460, "heal": 3, "run": 6.4, "range": 44, "keep": 17, "rate": [0.35, 0.8], "damage": 19, "accuracy": 0.6, "cover": 0.6, "vehicleDamage": 0},
+    "cobb": {"name": "Cobb", "gun": "pistol", "health": 340, "heal": 3, "run": 6.4, "range": 30, "keep": 12, "rate": [0.8, 1.5], "damage": 11, "accuracy": 0.35, "cover": 0.7, "vehicleDamage": 0}
   },
   "hints": {
     "aim": {"title": "Aim", "text": "Tap Aim to lock on. Drag your thumb up to aim for the head.", "target": "btn-ads"},
@@ -379,6 +384,346 @@
           {"type": "cutscene", "scene": "m10_end"}
         ]
       }
+    },
+    "m11": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 11",
+      "title": "New Money, Old Enemies",
+      "as": "mathew",
+      "carToughness": 0.16,
+      "reward": 5000,
+      "perk": "Unlocked: the Bayview Safehouse",
+      "grants": {"pass": ["bayview_safehouse"]},
+      "toughness": 0.4,
+      "start": {"x": 7, "z": -53.8, "r": 2.1, "blurb": "Ellie found an apartment on Market Street, Bayview Core."},
+      "vehicles": {
+        "ride": {"type": "coupe", "name": "New Coupe", "paint": "#d8d3c4", "at": [14, -54.2, 1.5708]},
+        "suv1": {"type": "fed_suv", "paint": "#17181a", "at": [236, -131.4, -0.5]},
+        "suv2": {"type": "fed_suv", "paint": "#17181a", "at": [233, -127, -2.4]}
+      },
+      "groups": {
+        "feds": [{"type": "fed_suv", "paint": "#17181a", "at": [168, -118.6, 1.7], "band": 1}, {"type": "fed_suv", "paint": "#17181a", "at": [156, -114, 1.7], "band": 0.96}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m11_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [4, -54, 0.9], "cars": {"ride": true}, "allies": {"ellie": [5.6, -53.2, -2.2]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Try the new car"},
+        {"type": "go_to", "x": 206, "z": -124.6, "r": 14, "in": "ride", "need": "ride", "text": "Cruise east on Highway 101", "cars": {"suv1": true, "suv2": true}, "say": ["ch3_m11_06"]},
+        {"type": "cutscene", "scene": "m11_ambush", "cars": {"ride": [212, -125, 1.62]}},
+        {"type": "go_to", "x": 391, "z": 44, "r": 20, "in": "ride", "need": "ride", "chasers": ["feds"], "text": "It's an ambush. Run south on Highway 101", "heat": {"min": 3, "max": 3, "frozen": true, "units": 2}, "stars": 3, "say": ["ch3_m11_13", "ch3_m11_14"], "checkpoint": {"player": [210, -122, 1.5708], "in": "ride", "cars": {"ride": [212, -124, 1.62], "suv1": true, "suv2": true}, "allies": {"ellie": [208, -122, 1.5708]}}},
+        {"type": "go_to", "x": 300, "z": 283, "r": 20, "in": "ride", "need": "ride", "clear": "feds", "clearSay": "ch3_m11_15", "clearText": "Lose Hale's SUVs, or wreck them", "text": "Stay ahead of Hale's SUVs"},
+        {"type": "escape_wanted", "need": "ride", "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": 10, "units": 2}, "stars": 3, "say": ["ch3_m11_16"], "checkpoint": {"player": [290, 286, -1.5708], "in": "ride", "cars": {"ride": [288, 290, -1.9]}, "allies": {"ellie": [292, 286, -1.5708]}}},
+        {"type": "go_to", "x": -130, "z": 340.6, "r": 9, "stop": 5, "in": "ride", "need": "ride", "text": "Tell Ray at Pier 9", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_m11_17"], "checkpoint": {"player": [62, 309, -1.5708], "in": "ride", "cars": {"ride": [60, 312, -1.6]}, "allies": {"ellie": [64, 309, -1.5708]}}},
+        {"type": "cutscene", "scene": "m11_end", "allies": {"ray": [-132.4, 352.8, -2.9]}}
+      ]
+    },
+    "m12": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 12",
+      "title": "Under the Thumb",
+      "as": "mathew",
+      "carToughness": 0.18,
+      "reward": 8000,
+      "perk": "Agent Hale has your number.",
+      "toughness": 0.4,
+      "start": {"x": -126.5, "z": 350, "r": 2.1, "blurb": "Meet the crew at Pier 9."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-118, 349.8, -1.5708]},
+        "truck": {"type": "armored_truck", "name": "Cargo Truck", "paint": "#5f6f7a", "at": [-229, 303.4, 1.9]}
+      },
+      "groups": {
+        "road": [{"x": -222, "z": 297}, {"x": -213.4, "z": 297.2}, {"x": -224, "z": 304.4, "gun": "rifle"}],
+        "lanes": [{"x": -201, "z": 291}, {"x": -199.4, "z": 297.4}, {"x": -203.6, "z": 303}],
+        "water": [{"x": -180.4, "z": 300}, {"x": -179, "z": 307}],
+        "back1": [{"x": -244, "z": 300, "gun": "shotgun"}, {"x": -238, "z": 311}],
+        "back2": [{"x": -177, "z": 321}, {"x": -176, "z": 312, "gun": "rifle"}, {"x": -201, "z": 279}],
+        "back3": [{"x": -236, "z": 311, "gun": "rifle"}, {"x": -224, "z": 316}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m12_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-128, 349, 0], "cars": {"ride": true}, "allies": {"ellie": [-129.6, 349.6, 0], "ray": [-127, 351.6, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": -243, "z": 301, "r": 8, "stop": 4, "in": "ride", "need": "ride", "text": "Drive to the container yard on Container Row", "say": ["ch3_m12_08"]},
+        {"type": "kill_enemies", "groups": ["road"], "swap": true, "text": "Clear the road side of the yard", "posts": {"ellie": [-201, 278.6, 0], "ray": [-186, 319, 3.1416]}, "cars": {"truck": true}, "say": ["ch3_m12_09"], "hints": ["fast"], "checkpoint": {"player": [-236, 299, 1.5708], "cars": {"ride": [-243, 305.4, 1.9], "truck": true}, "allies": {"ellie": [-201, 278.6, 0], "ray": [-186, 319, 3.1416]}}},
+        {"type": "switch_character", "to": "ellie", "text": "Switch to Ellie between the containers", "posts": {"mathew": [-223, 298, 1.5708]}, "say": ["ch3_m12_10"]},
+        {"type": "kill_enemies", "groups": ["lanes"], "swap": true, "text": "Clear the lanes", "posts": {"mathew": [-222.6, 297.4, 1.5708]}, "checkpoint": {"as": "ellie", "player": [-201, 278.6, 0], "cars": {"ride": [-243, 305.4, 1.9], "truck": true}, "allies": {"mathew": [-222.6, 297.4, 1.5708], "ray": [-186, 319, 3.1416]}}},
+        {"type": "switch_character", "to": "ray", "text": "Switch to Ray by the water", "say": ["ch3_m12_11"]},
+        {"type": "kill_enemies", "groups": ["water"], "swap": true, "text": "Clear the water side", "posts": {"mathew": null, "ellie": null}, "checkpoint": {"as": "ray", "player": [-186, 319, 3.1416], "cars": {"ride": [-243, 305.4, 1.9], "truck": true}, "allies": {"mathew": [-213.4, 297.2, 1.5708], "ellie": [-201, 291, 0]}}},
+        {"type": "collect", "hold": 0.9, "verb": "TAKING CRATES", "swap": true, "text": "Take the marked crates", "items": [{"x": -190, "z": 297.2, "model": "cargo_crate"}, {"x": -201.4, "z": 285.6, "model": "cargo_crate", "yaw": 0.4}, {"x": -214, "z": 297.4, "model": "cargo_crate"}, {"x": -223, "z": 287.6, "model": "cargo_crate", "yaw": 1.4}], "say": ["ch3_m12_12", "ch3_m12_13", "ch3_m12_14"]},
+        {"type": "kill_enemies", "groups": ["back1"], "waves": [["back2"], ["back3"]], "swap": true, "text": "Hold off the Syndicate", "say": ["ch3_m12_15", "ch3_m12_16"], "checkpoint": {"as": "ray", "player": [-214, 297.4, -1.5708], "cars": {"ride": [-243, 305.4, 1.9], "truck": true}, "allies": {"mathew": [-217, 297, -1.5708], "ellie": [-211, 298, -1.5708]}}},
+        {"type": "enter_vehicle", "car": "truck", "need": "truck", "swap": true, "text": "Take the cargo truck", "heat": {"min": 3, "max": 3, "frozen": true, "units": 3}, "stars": 3, "say": ["ch3_m12_17", "ch3_m12_18"], "checkpoint": {"as": "mathew", "player": [-222, 298, -0.6], "cars": {"ride": [-243, 305.4, 1.9], "truck": true}, "allies": {"ellie": [-220, 297, 0], "ray": [-218, 298, 0]}}},
+        {"type": "escape_wanted", "need": "truck", "swap": true, "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": 10, "units": 2}, "stars": 3, "say": ["ch3_m12_19"]},
+        {"type": "go_to", "x": 19, "z": 337, "r": 9, "stop": 4, "in": "truck", "need": "truck", "swap": true, "text": "Deliver the crates by the Coastal Airstrip", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_m12_20"], "checkpoint": {"player": [-150, 340, 1.5708], "in": "truck", "cars": {"truck": [-150, 336.4, 1.75]}, "allies": {"ellie": [-152, 340, 1.5708], "ray": [-154, 340, 1.5708]}}},
+        {"type": "cutscene", "scene": "m12_end"}
+      ]
+    },
+    "m13": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 13",
+      "title": "Causeway Convoy",
+      "heist": true,
+      "getaway": {"smart": "boat", "loud": "rig"},
+      "as": "mathew",
+      "carToughness": 0.16,
+      "reward": 0,
+      "perk": "You can run this heist again from the board",
+      "toughness": 0.18,
+      "start": {"x": -356.9, "z": -263, "r": 1.4, "blurb": "Plan the next job at the corkboard in the Riverbend hideout."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-363, -240, 0]},
+        "truck": {"type": "armored_truck", "at": [168, 318, -1.5708]},
+        "escort1": {"type": "sedan", "name": "Escort Car", "paint": "#22262c", "at": [151, 318.4, -1.4]},
+        "escort2": {"type": "sedan", "name": "Escort Car", "paint": "#22262c", "at": [186, 318.4, -1.8]},
+        "boat": {"type": "speedboat", "toughness": "$grit", "at": [170, 300, -2.6]},
+        "rig": {"type": "semi_truck", "name": "Getaway Rig", "toughness": "$grit", "at": [199, 312, -1.62]}
+      },
+      "groups": {
+        "escort_b": [{"x": 147, "z": 315, "gun": "rifle", "plain": true}, {"x": 163, "z": 314, "gun": "pistol", "plain": true}, {"x": 166, "z": 321.6, "gun": "pistol", "plain": true}, {"x": 173.4, "z": 320.6, "gun": "pistol", "plain": true}],
+        "escort": [{"x": 153, "z": 315, "gun": "pistol", "plain": true}, {"x": 160, "z": 313.4, "gun": "rifle", "plain": true}, {"x": 177, "z": 314, "gun": "pistol", "plain": true}, {"x": 184, "z": 314.6, "gun": "pistol", "plain": true}, {"x": 190, "z": 317.4, "gun": "pistol", "plain": true}],
+        "harbor": [{"type": "speedboat", "paint": "#e9ebed", "at": [216, 286, -1.6], "band": 0.92}, {"type": "speedboat", "paint": "#e9ebed", "at": [226, 296, -1.6], "band": 0.88}]
+      },
+      "variants": {
+        "smart": [
+          {"type": "cutscene", "scene": "m13_smart", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"ride": true}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0]}}},
+          {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+          {"type": "go_to", "x": 224, "z": 308, "r": 9, "stop": 3, "in": "ride", "need": "ride", "text": "Drive to the Highway 101 causeway, on the Driftwood side"},
+          {"type": "collect", "hold": 2.2, "verb": "ARMING THE BOX", "text": "Plant the EMP box by the rail", "items": [{"x": 205, "z": 304.6, "model": "gas_can"}], "say": ["ch3_m13_06"], "checkpoint": {"player": [217, 305.6, -1.5708], "cars": {"ride": [225, 307, -1.85]}, "allies": {"ellie": [218.6, 306.4, -1.5708], "ray": [218, 303.8, -1.5708]}}},
+          {"type": "cutscene", "scene": "m13_emp", "cars": {"truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8]}},
+          {"type": "kill_enemies", "groups": ["escort"], "waves": [["escort_b"]], "swap": true, "text": "Take down the escort", "say": ["ch3_m13_07", "ch3_m13_10"], "checkpoint": {"player": [203.6, 309.4, -1.5708], "cars": {"ride": [225, 307, -1.85], "truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8]}, "allies": {"ellie": [205, 307, -1.5708], "ray": [206.6, 308.4, -1.5708]}}},
+          {"type": "collect", "window": "$window", "vaultAt": "$vault", "vaultLabel": "DOORS OPEN", "vaultSay": "ch3_m13_12", "hold": 0.8, "verb": "GRABBING BAGS", "swap": true, "text": "Grab the bags before reinforcements", "waitText": "Wait for the truck doors", "alarmText": "Reinforcements! Grab what you can, or get to the rope", "items": [{"x": 172.8, "z": 317, "model": "duffel", "yaw": 0.0, "vault": true}, {"x": 173.6, "z": 319.4, "model": "duffel", "yaw": 0.9, "vault": true}, {"x": 175, "z": 316.2, "model": "duffel", "yaw": 1.8, "vault": true}, {"x": 172.6, "z": 314.6, "model": "duffel", "yaw": 2.7, "vault": true}, {"x": 176.6, "z": 318.4, "model": "duffel", "yaw": 3.6, "vault": true}, {"x": 175.2, "z": 313.2, "model": "duffel", "yaw": 4.5, "vault": true}], "exit": {"x": 178, "z": 308.6, "r": 1.6}, "alarm": {"say": "ch3_m13_13", "stars": 3}, "say": ["ch3_m13_11", "ch3_m13_$hacker_02"], "checkpoint": {"player": [178, 314, -1.5708], "cars": {"ride": [225, 307, -1.85], "truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8]}, "allies": {"ellie": [180, 313, -1.5708], "ray": [180, 315.4, -1.5708]}}},
+          {"type": "go_to", "x": 178, "z": 308.6, "r": 2, "foot": true, "swap": true, "text": "Take the rope down to the boat", "heat": {"min": 3, "max": 3, "frozen": true, "units": 2}, "stars": 3, "say": ["ch3_m13_14"]},
+          {"type": "scripted_event", "event": "board", "car": "boat", "swap": true, "text": "", "cars": {"boat": true}, "allies": {"$driver": [178, 309.6, 0]}},
+          {"type": "boat_escape", "in": "boat", "need": "boat", "r": 17, "text": "Follow the channel north to the Solara River", "path": [[128, 262], [88, 212], [20, 158], [-55, 118], [-116, 84], [-172, 44], [-236, -24], [-276, -100], [-318, -143]], "chasers": ["harbor"], "heat": {"min": 3, "max": 3, "frozen": true, "units": 1}, "stars": 3, "say": ["ch3_m13_15", "ch3_m13_16", "ch3_m13_17"], "checkpoint": {"player": [170, 300, -1.5708], "in": "boat", "cars": {"boat": true}, "allies": {"ellie": [171, 300, -1.5708], "ray": [172, 300, -1.5708], "$driver": [173, 300, -1.5708]}}},
+          {"type": "go_to", "x": -366, "z": -149, "r": 17, "stop": 7, "in": "boat", "need": "boat", "text": "Land at the Riverbend launch", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_m13_18"]},
+          {"type": "cutscene", "scene": "m13_end"}
+        ],
+        "loud": [
+          {"type": "cutscene", "scene": "m13_loud", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"ride": true}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0]}}},
+          {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+          {"type": "go_to", "x": 214, "z": 309, "r": 9, "stop": 4, "in": "ride", "need": "ride", "text": "Meet the convoy on the Highway 101 causeway", "cars": {"truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8], "rig": [199, 312, -1.62]}},
+          {"type": "kill_enemies", "groups": ["escort"], "waves": [["escort_b"]], "swap": true, "text": "Take down the escort", "heat": {"min": 4, "max": 4, "frozen": true, "units": 1}, "stars": 4, "say": ["ch3_m13_19", "ch3_m13_20"], "cars": {"truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8], "rig": [199, 312, -1.62]}, "checkpoint": {"player": [203.6, 316, -1.5708], "cars": {"ride": [222, 309.6, -1.85], "truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8], "rig": [199, 312, -1.62]}, "allies": {"ellie": [205, 318, -1.5708], "ray": [206.6, 319, -1.5708]}}},
+          {"type": "collect", "hold": 1.8, "verb": "PLANTING C4", "swap": true, "text": "Plant C4 on the truck doors", "items": [{"x": 172.6, "z": 318}], "say": ["ch3_m13_21"]},
+          {"type": "go_to", "x": 183, "z": 313, "r": 2.6, "foot": true, "swap": true, "text": "Get clear of the blast", "say": ["ch3_m13_22"]},
+          {"type": "scripted_event", "event": "torch", "points": [[172.4, 318]], "open": true, "burn": 0.6, "swap": true, "text": ""},
+          {"type": "collect", "hold": 0.6, "verb": "GRABBING BAGS", "swap": true, "text": "Grab the bags", "items": [{"x": 172.8, "z": 317, "model": "duffel", "yaw": 0.0, "vault": false}, {"x": 173.6, "z": 319.4, "model": "duffel", "yaw": 0.9, "vault": false}, {"x": 175, "z": 316.2, "model": "duffel", "yaw": 1.8, "vault": false}, {"x": 172.6, "z": 314.6, "model": "duffel", "yaw": 2.7, "vault": false}, {"x": 176.6, "z": 318.4, "model": "duffel", "yaw": 3.6, "vault": false}, {"x": 175.2, "z": 313.2, "model": "duffel", "yaw": 4.5, "vault": false}], "exit": {"x": 197, "z": 316, "r": 2.6}, "alarmText": "", "say": ["ch3_m13_23"], "checkpoint": {"player": [184, 313, -1.5708], "cars": {"ride": [222, 309.6, -1.85], "truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8], "rig": [199, 312, -1.62]}, "allies": {"ellie": [186, 314, -1.5708], "ray": [186, 312, -1.5708]}}},
+          {"type": "enter_vehicle", "car": "rig", "need": "rig", "swap": true, "text": "Get in the rig", "allies": {"$driver": [197, 315.4, 3.1416]}, "say": ["ch3_m13_24"], "checkpoint": {"player": [191, 314.6, 1.5708], "cars": {"rig": [199, 312, -1.62], "truck": [168, 318, -1.5708], "escort1": [151, 318.4, -1.4], "escort2": [186, 318.4, -1.8]}, "allies": {"ellie": [189.6, 314.6, 1.5708], "ray": [189.6, 316, 1.5708], "$driver": [204, 315.4, 3.1416]}}},
+          {"type": "go_to", "x": 28, "z": 305.6, "r": 18, "in": "rig", "need": "rig", "swap": true, "text": "Ram through the roadblock", "say": ["ch3_m13_25", "ch3_m13_26"], "barricade": {"at": [92, 314.6], "yaw": -1.57, "half": 8, "lines": [{"side": "police", "type": "police_cruiser", "back": 0}]}},
+          {"type": "escape_wanted", "need": "rig", "swap": true, "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": "$cooldown", "units": "$units"}, "stars": 3, "checkpoint": {"player": [-20, 282, -2], "in": "rig", "cars": {"rig": [-20, 285, -2.0]}, "allies": {"ellie": [-18, 282, 0], "ray": [-16, 282, 0], "$driver": [-14, 282, 0]}}},
+          {"type": "go_to", "x": -363, "z": -241, "r": 8, "stop": 5, "in": "rig", "need": "rig", "swap": true, "text": "Bring the take home to Riverbend", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_m13_27"], "checkpoint": {"player": [-296, 105, -1.5708], "in": "rig", "cars": {"rig": [-296, 102, -2.1]}, "allies": {"ellie": [-294, 106, -1.5708], "ray": [-292, 106, -1.5708], "$driver": [-290, 106, -1.5708]}}},
+          {"type": "cutscene", "scene": "m13_end"}
+        ]
+      }
+    },
+    "m14": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 14",
+      "title": "Cracks in the Crew",
+      "as": "mathew",
+      "carToughness": 0.15,
+      "reward": 6000,
+      "perk": "One job left.",
+      "toughness": 0.32,
+      "start": {"x": -357, "z": -246, "r": 2.1, "blurb": "Ellie found something in Hale's envelope. Go to the hideout."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-363, -242, 0]},
+        "suv1": {"type": "fed_suv", "paint": "#17181a", "at": [-372, -230, 2.0]},
+        "suv2": {"type": "fed_suv", "paint": "#17181a", "at": [-352, -229, 1.2]}
+      },
+      "groups": {
+        "raid1": [{"x": -366, "z": -235, "gun": "pistol", "agent": true}, {"x": -357, "z": -234, "gun": "pistol", "agent": true}, {"x": -371, "z": -238, "gun": "rifle", "agent": true}],
+        "raid2": [{"x": -350, "z": -240, "gun": "pistol", "agent": true}, {"x": -375, "z": -246, "gun": "shotgun", "agent": true}, {"x": -362, "z": -230, "gun": "rifle", "agent": true}],
+        "raid3": [{"x": -354, "z": -231, "gun": "rifle", "agent": true}, {"x": -368, "z": -229, "gun": "pistol", "agent": true}, {"x": -346, "z": -246, "gun": "shotgun", "agent": true}, {"x": -376, "z": -236, "gun": "pistol", "agent": true}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m14_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.2, -261.2, 2.2], "cars": {"ride": true}, "allies": {"ellie": [-357.4, -263.4, -2], "ray": [-359.6, -264.2, 1.3]}}},
+        {"type": "kill_enemies", "groups": ["raid1"], "waves": [["raid2"], ["raid3"]], "need": "ride", "swap": true, "text": "Defend the hideout", "cars": {"suv1": true, "suv2": true}, "say": ["ch3_m14_15", "ch3_m14_16", "ch3_m14_17"], "hints": ["crouch"], "checkpoint": {"player": [-362, -261, 0], "cars": {"ride": true, "suv1": true, "suv2": true}, "allies": {"ellie": [-367.6, -262.6, 0], "ray": [-357.4, -262.4, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get to the car", "swap": true, "heat": {"min": 4, "max": 4, "frozen": true, "units": 3}, "stars": 4, "say": ["ch3_m14_18", "ch3_m14_19"], "checkpoint": {"player": [-363, -254, 0], "cars": {"ride": true, "suv1": true, "suv2": true}, "allies": {"ellie": [-361, -255, 0], "ray": [-365, -255, 0]}}},
+        {"type": "go_to", "x": -430, "z": 12, "r": 20, "in": "ride", "need": "ride", "swap": true, "text": "Break out of Riverbend on Highway 101", "say": ["ch3_m14_20"]},
+        {"type": "escape_wanted", "need": "ride", "swap": true, "text": "Lose the task force", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": 11, "units": 2}, "stars": 3, "say": ["ch3_m14_21"], "checkpoint": {"player": [-300, 103, 1.5708], "in": "ride", "cars": {"ride": [-298, 99, 2.0]}, "allies": {"ellie": [-296, 103, 0], "ray": [-294, 104, 0]}}},
+        {"type": "go_to", "x": -130, "z": 340.6, "r": 9, "stop": 5, "in": "ride", "need": "ride", "swap": true, "text": "Drive to Pier 9", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_m14_22"], "checkpoint": {"player": [-292, 106, 1.5708], "in": "ride", "cars": {"ride": [-292, 104, 2.0]}, "allies": {"ellie": [-290, 108, 0], "ray": [-288, 108, 0]}}},
+        {"type": "cutscene", "scene": "m14_end"}
+      ]
+    },
+    "m15": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 15",
+      "title": "Bayview Federal Reserve",
+      "heist": true,
+      "getaway": {"smart": "van", "loud": "van"},
+      "as": "mathew",
+      "carToughness": 0.13,
+      "reward": 0,
+      "perk": "You can run this heist again from the board",
+      "toughness": 0.14,
+      "start": {"x": -356.9, "z": -263, "r": 1.4, "blurb": "Plan the next job at the corkboard in the Riverbend hideout."},
+      "vehicles": {
+        "van": {"type": "armored_truck", "name": "Disguised Van", "paint": "#e7ebee", "at": [79, 15, 1.5708]}
+      },
+      "groups": {
+        "guards": [{"x": 60, "z": 17, "gun": "pistol", "plain": true}, {"x": 52, "z": 16.6, "gun": "pistol", "plain": true}, {"x": 56, "z": 19, "gun": "pistol", "plain": true}, {"x": 47, "z": 19, "gun": "rifle", "plain": true}],
+        "swat1": [{"x": 42, "z": 13, "gun": "rifle", "agent": true}, {"x": 44, "z": 9, "gun": "pistol", "agent": true}, {"x": 92, "z": 11, "gun": "rifle", "agent": true}],
+        "swat2": [{"x": 40, "z": 16, "gun": "rifle", "agent": true}, {"x": 96, "z": 9, "gun": "rifle", "agent": true}, {"x": 70, "z": 2, "gun": "pistol", "agent": true}, {"x": 60, "z": 1, "gun": "pistol", "agent": true}],
+        "task": [{"x": 43, "z": 8, "gun": "rifle", "agent": true}, {"x": 50, "z": 3, "gun": "rifle", "agent": true}, {"x": 88, "z": 6, "gun": "shotgun", "agent": true}, {"x": 95, "z": 12, "gun": "rifle", "agent": true}]
+      },
+      "variants": {
+        "smart": [
+          {"type": "cutscene", "scene": "m15_smart", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"van": [-363, -240, 0]}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0], "$gunman": [-364, -250, 0]}}},
+          {"type": "enter_vehicle", "car": "van", "need": "van", "text": "Get in the disguised van"},
+          {"type": "go_to", "x": 76, "z": 15, "r": 6, "stop": 3, "in": "van", "need": "van", "text": "Back up to the service bay on Reserve Street"},
+          {"type": "go_to", "x": 79, "z": 25, "r": 2.2, "foot": true, "need": "van", "text": "Go in through the service bay", "say": ["ch3_m15_08"], "checkpoint": {"player": [79, 18.6, 0], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [77.4, 18.4, 0], "ray": [80.6, 18.4, 0], "$gunman": [82.4, 18.6, 0]}}},
+          {"type": "collect", "window": "$window", "vaultAt": "$vault", "vaultSay": "ch3_m15_10", "hold": 0.7, "verb": "LOADING THE HAUL", "need": "van", "swap": true, "text": "Load the haul before the alarm", "waitText": "Wait for the vault", "alarmText": "Alarm! Take what you can, or run to the van", "items": [{"x": 70, "z": 31, "model": "cash_pallet", "yaw": 0}, {"x": 84.4, "z": 24, "model": "cash_pallet", "yaw": 1.5708}, {"x": 61.4, "z": 31.4, "model": "gold_stack", "yaw": 0, "vault": true}, {"x": 57, "z": 31.8, "model": "gold_stack", "yaw": 0, "vault": true}, {"x": 52.4, "z": 30.6, "model": "cash_pallet", "yaw": 0, "vault": true}, {"x": 52, "z": 25.4, "model": "gold_stack", "yaw": 1.5708, "vault": true}, {"x": 56.4, "z": 24.4, "model": "cash_pallet", "yaw": 0, "vault": true}, {"x": 61, "z": 24, "model": "gold_stack", "yaw": 0, "vault": true}], "exit": {"x": 79, "z": 18.4, "r": 2.4}, "alarm": {"say": "ch3_m15_11", "stars": 3}, "say": ["ch3_m15_09", "ch3_m15_$hacker_02"], "checkpoint": {"player": [79, 24.6, 0], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [77.4, 24, 0], "ray": [80.6, 24, 0], "$gunman": [82, 26, 0]}}},
+          {"type": "enter_vehicle", "car": "van", "need": "van", "text": "Get to the van", "swap": true, "heat": {"min": 3, "max": 4, "units": 3}, "stars": 3, "say": ["ch3_m15_12", "ch3_m15_13"], "checkpoint": {"player": [79, 19, 3.1416], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [77.4, 19, 3.1416], "ray": [80.6, 19, 3.1416], "$gunman": [82.4, 19, 3.1416]}}},
+          {"type": "go_to", "x": -300, "z": -290, "r": 20, "in": "van", "need": "van", "swap": true, "text": "Cross to Riverbend before the bridges close", "say": ["ch3_m15_14", "ch3_m15_15"], "barricade": {"at": [-208, -184], "yaw": -2.44, "half": 8, "lines": [{"side": "police", "type": "police_cruiser", "back": 0, "slots": [-1, 1]}]}},
+          {"type": "escape_wanted", "need": "van", "swap": true, "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": 11, "units": 2}, "stars": 3, "checkpoint": {"player": [-296, -284, -1], "in": "van", "cars": {"van": [-300, -290, -1.1]}, "allies": {"ellie": [-294, -284, 0], "ray": [-292, -284, 0], "$gunman": [-290, -284, 0]}}},
+          {"type": "go_to", "x": -363, "z": -241, "r": 8, "stop": 5, "in": "van", "need": "van", "swap": true, "text": "Bring the haul home to Riverbend", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-306, -288, -1], "in": "van", "cars": {"van": [-304, -292, -1.1]}, "allies": {"ellie": [-300, -286, 0], "ray": [-298, -286, 0], "$gunman": [-296, -286, 0]}}},
+          {"type": "cutscene", "scene": "m15_end"}
+        ],
+        "loud": [
+          {"type": "cutscene", "scene": "m15_loud", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"van": [-363, -240, 0]}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0], "$gunman": [-364, -250, 0]}}},
+          {"type": "enter_vehicle", "car": "van", "need": "van", "text": "Get in the van"},
+          {"type": "go_to", "x": 70, "z": 14.6, "r": 7, "stop": 3, "in": "van", "need": "van", "text": "Drive to the back of the Federal Reserve"},
+          {"type": "kill_enemies", "groups": ["guards"], "need": "van", "swap": true, "text": "Take down the guards", "heat": {"min": 4, "max": 4, "frozen": true, "units": 2}, "stars": 4, "say": ["ch3_m15_16"], "checkpoint": {"player": [72, 17, -1.5708], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [74, 18, -1.5708], "ray": [74, 16.6, -1.5708], "$gunman": [76, 18, -1.5708]}}},
+          {"type": "collect", "hold": 1.8, "verb": "PLANTING C4", "need": "van", "swap": true, "text": "Plant C4 on the rear vault wall", "items": [{"x": 56, "z": 20.4}]},
+          {"type": "go_to", "x": 66.4, "z": 16.4, "r": 2.4, "foot": true, "need": "van", "swap": true, "text": "Get away from the wall", "say": ["ch3_m15_17"]},
+          {"type": "scripted_event", "event": "torch", "points": [[56, 21.8]], "open": true, "burn": 0.5, "need": "van", "swap": true, "text": "", "say": ["ch3_m15_18"]},
+          {"type": "collect", "hold": 0.7, "verb": "LOADING THE HAUL", "need": "van", "swap": true, "vault": true, "text": "Load the haul", "items": [{"x": 61.4, "z": 31.4, "model": "gold_stack", "yaw": 0, "vault": true}, {"x": 57, "z": 31.8, "model": "gold_stack", "yaw": 0, "vault": true}, {"x": 52.4, "z": 30.6, "model": "cash_pallet", "yaw": 0, "vault": true}, {"x": 52, "z": 25.4, "model": "gold_stack", "yaw": 1.5708, "vault": true}, {"x": 56.4, "z": 24.4, "model": "cash_pallet", "yaw": 0, "vault": true}, {"x": 61, "z": 24, "model": "gold_stack", "yaw": 0, "vault": true}], "alarmText": "", "posts": {"ellie": [52.6, 20, 3.1416], "ray": [60, 20, 3.1416], "$gunman": [56, 18.6, 3.1416]}, "say": ["ch3_m15_19", "ch3_m15_20"], "checkpoint": {"player": [56, 24, 0], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [52.6, 20, 3.1416], "ray": [60, 20, 3.1416], "$gunman": [56, 18.6, 3.1416]}}},
+          {"type": "kill_enemies", "groups": ["swat1"], "waves": [["swat2"], ["task"]], "need": "van", "swap": true, "vault": true, "text": "Hold off SWAT and the Task Force", "heat": {"min": 5, "max": 5, "frozen": true, "units": 1}, "stars": 5, "posts": {"ellie": [47, 17, 3.1416], "ray": [66, 18, 3.1416], "$gunman": [56, 18.6, 3.1416]}, "say": ["ch3_m15_21", "ch3_m15_22", "ch3_m15_23", "ch3_m15_24"], "hints": ["fast"], "checkpoint": {"player": [56, 23, 3.1416], "cars": {"van": [79, 15, 1.5708]}, "allies": {"ellie": [47, 17, 3.1416], "ray": [66, 18, 3.1416], "$gunman": [56, 18.6, 3.1416]}}},
+          {"type": "enter_vehicle", "car": "van", "need": "van", "text": "Get to the van", "swap": true, "posts": {"ellie": null, "ray": null, "$gunman": null}, "heat": {"min": 5, "max": 5, "frozen": true, "units": 3}, "stars": 5, "say": ["ch3_m15_25", "ch3_m15_26"]},
+          {"type": "go_to", "x": -180, "z": -148, "r": 20, "in": "van", "need": "van", "swap": true, "text": "Fight your way across Bayview Core", "say": ["ch3_m15_27"], "checkpoint": {"player": [70, 14, -1.5708], "in": "van", "cars": {"van": [70, 12.6, -1.5708]}, "allies": {"ellie": [72, 18, 0], "ray": [74, 18, 0], "$gunman": [76, 18, 0]}}},
+          {"type": "go_to", "x": -300, "z": -290, "r": 20, "in": "van", "need": "van", "swap": true, "text": "Smash through to Riverbend", "barricade": {"at": [-208, -184], "yaw": -2.44, "half": 8, "lines": [{"side": "police", "type": "fed_suv", "back": 0, "slots": [-1, 1]}]}},
+          {"type": "escape_wanted", "need": "van", "swap": true, "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 3, "frozen": true, "cooldown": 11, "units": 2}, "stars": 3, "checkpoint": {"player": [-296, -284, -1], "in": "van", "cars": {"van": [-300, -290, -1.1]}, "allies": {"ellie": [-294, -284, 0], "ray": [-292, -284, 0], "$gunman": [-290, -284, 0]}}},
+          {"type": "go_to", "x": -363, "z": -241, "r": 8, "stop": 5, "in": "van", "need": "van", "swap": true, "text": "Bring the haul home to Riverbend", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-306, -288, -1], "in": "van", "cars": {"van": [-304, -292, -1.1]}, "allies": {"ellie": [-300, -286, 0], "ray": [-298, -286, 0], "$gunman": [-296, -286, 0]}}},
+          {"type": "cutscene", "scene": "m15_end"}
+        ]
+      }
+    },
+    "m16": {
+      "chapter": "Chapter 3: High Tide",
+      "number": "Mission 16",
+      "title": "The Call",
+      "choices": ["m16a", "m16b", "m16c"],
+      "lead": "Hale wants Ray. Halvorsen wants everyone. The island closes tonight. What does Mathew do?",
+      "blurb": "Your burner phone is ringing. Answer it.",
+      "calls": ["ch3_m16_01", "ch3_m16_02", "ch3_m16_03", "ch3_m16_04"],
+      "vehicles": {},
+      "groups": {},
+      "stages": [
+
+      ]
+    },
+    "m16a": {
+      "chapter": "Chapter 3: High Tide",
+      "parent": "m16",
+      "number": "Ending A",
+      "title": "Cut the Deal",
+      "pitch": "Hand Ray to Agent Hale at Port Solara. Mathew and Ellie walk away with clean records.",
+      "cost": "Ray is gone for good.",
+      "loses": ["ray"],
+      "keeps": "m16c",
+      "as": "mathew",
+      "carToughness": 0.16,
+      "reward": 0,
+      "perk": "Clean records. An empty chair.",
+      "toughness": 0.45,
+      "start": {"x": -357, "z": -246, "r": 2.1, "blurb": "Start at the Riverbend hideout."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-363, -240, 0]},
+        "raycar": {"type": "pickup", "name": "Ray's Pickup", "paint": "#31425e", "toughness": 0.5, "at": [-88, 346.4, 1.5708]}
+      },
+      "groups": {},
+      "stages": [
+        {"type": "cutscene", "scene": "m16a_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"ride": true}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": -108, "z": 343.6, "r": 9, "stop": 4, "in": "ride", "need": "ride", "text": "Drive Ray to Port Solara", "say": ["ch3_end_a_05", "ch3_end_a_06"]},
+        {"type": "cutscene", "scene": "m16a_deal", "cars": {"raycar": true, "ride": [-112, 343.4, 1.7]}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Ray is running. Get in the car", "leave": ["ray"], "cars": {"raycar": true}, "say": ["ch3_end_a_13"], "checkpoint": {"player": [-104, 347, -1.5708], "cars": {"ride": [-112, 343.4, 1.7], "raycar": true}, "allies": {"ellie": [-102.6, 348, -1.5708]}}},
+        {"type": "stop_vehicle", "car": "raycar", "at": 30, "speed": 21, "reach": 150, "in": "ride", "need": "ride", "stops": [[-88, 344], [25, 305], [-88, 224], [-150, 186], [-168, 328], [-88, 344]], "text": "Stop Ray's pickup. Ram it", "say": ["ch3_end_a_14", "ch3_end_a_15"], "checkpoint": {"player": [-104, 342, 1.5708], "in": "ride", "cars": {"ride": [-108, 343.6, 1.7], "raycar": [-72, 344.6, 1.5708]}, "allies": {"ellie": [-106, 340, 1.5708]}}},
+        {"type": "cutscene", "scene": "m16a_ray", "cars": {"raycar": [-144, 335.6, 1.2], "ride": [-134, 336.6, 1.4]}},
+        {"type": "cutscene", "scene": "m16a_end"}
+      ]
+    },
+    "m16b": {
+      "chapter": "Chapter 3: High Tide",
+      "parent": "m16",
+      "number": "Ending B",
+      "title": "Take the Cash & Run",
+      "pitch": "Grab what you can carry and race the lockdown to the airstrip. Fly out tonight.",
+      "cost": "Leave $150,000 and Ray behind.",
+      "loss": 150000,
+      "loses": ["ray"],
+      "keeps": "m16c",
+      "as": "mathew",
+      "carToughness": 0.12,
+      "reward": 0,
+      "perk": "Gone before the tide.",
+      "toughness": 0.3,
+      "start": {"x": -357, "z": -246, "r": 2.1, "blurb": "Start at the Riverbend hideout."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-363, -240, 0]}
+      },
+      "groups": {},
+      "stages": [
+        {"type": "cutscene", "scene": "m16b_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"ride": true}, "allies": {"ellie": [-358.8, -249.6, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": -430, "z": 12, "r": 20, "in": "ride", "need": "ride", "text": "Race south on Highway 101", "heat": {"min": 4, "max": 4, "frozen": true, "units": 3}, "stars": 4, "say": ["ch3_end_b_07"]},
+        {"type": "go_to", "x": -296, "z": 101, "r": 18, "in": "ride", "need": "ride", "text": "Get over the bridge before it closes", "say": ["ch3_end_b_08", "ch3_end_b_09"], "barricade": {"at": [-368, 58], "yaw": 2.12, "half": 8, "lines": [{"side": "police", "type": "police_cruiser", "back": 0, "slots": [-1, 1]}]}, "checkpoint": {"player": [-436, 12, 2], "in": "ride", "cars": {"ride": [-434, 10, 2.2]}, "allies": {"ellie": [-438, 10, 2]}}},
+        {"type": "go_to", "x": 30, "z": 358, "r": 14, "in": "ride", "need": "ride", "text": "Get to the Coastal Airstrip", "prop": {"model": "plane", "x": -84, "y": 0.9, "z": 452, "yaw": -2.22}, "say": ["ch3_end_b_10"], "checkpoint": {"player": [-292, 106, 2], "in": "ride", "cars": {"ride": [-292, 102, 2.0]}, "allies": {"ellie": [-290, 108, 2]}}},
+        {"type": "go_to", "x": -76, "z": 446, "r": 9, "stop": 8, "offroad": true, "in": "ride", "need": "ride", "text": "Drive down the runway to the plane", "prop": {"model": "plane", "x": -84, "y": 0.9, "z": 452, "yaw": -2.22}, "say": ["ch3_end_b_11"]},
+        {"type": "cutscene", "scene": "m16b_end", "heat": {"max": 0, "frozen": true}, "stars": 0, "prop": {"model": "plane", "x": -84, "y": 0.9, "z": 452, "yaw": -2.22}}
+      ]
+    },
+    "m16c": {
+      "chapter": "Chapter 3: High Tide",
+      "parent": "m16",
+      "number": "Ending C",
+      "title": "High Tide",
+      "pitch": "Tell Hale no. Bring Ellie and Ray back together, and take down Hale and Halvorsen.",
+      "cost": "All in. The hardest road, and the true ending.",
+      "as": "mathew",
+      "carToughness": 0.09,
+      "reward": 0,
+      "perk": "The whole crew made it",
+      "grants": {"pass": ["ray"]},
+      "toughness": 0.24,
+      "start": {"x": -357, "z": -246, "r": 2.1, "blurb": "Start at the Riverbend hideout."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [-363, -240, 0]},
+        "truck": {"type": "armored_truck", "name": "Halvorsen's Truck", "paint": "#17181a", "toughness": 0.75, "at": [232, -330, 1.5708]},
+        "suv1": {"type": "fed_suv", "paint": "#17181a", "at": [-62, 374.6, 1.2]},
+        "suv2": {"type": "fed_suv", "paint": "#17181a", "at": [-30, 373.6, 1.9]}
+      },
+      "groups": {
+        "d1": [{"x": -54.6, "z": 374, "gun": "pistol", "agent": true}, {"x": -49, "z": 378.6, "gun": "rifle", "agent": true}, {"x": -52, "z": 382, "gun": "pistol", "agent": true}],
+        "d2": [{"x": -27, "z": 372.4, "gun": "pistol", "agent": true}, {"x": -23, "z": 377, "gun": "rifle", "agent": true}, {"x": -29, "z": 379, "gun": "pistol", "agent": true}],
+        "d3": [{"x": -77.6, "z": 374, "gun": "pistol", "agent": true}, {"x": -73, "z": 377.4, "gun": "pistol", "agent": true}, {"x": -79.6, "z": 370.6, "gun": "shotgun", "agent": true}],
+        "hale": [{"x": -54, "z": 384, "gun": "rifle", "figure": "hale", "health": 560, "agent": true}],
+        "h1": [{"x": -59, "z": 380, "gun": "rifle", "agent": true}, {"x": -48, "z": 384, "gun": "pistol", "agent": true}],
+        "h2": [{"x": -28, "z": 384, "gun": "pistol", "agent": true}, {"x": -66, "z": 379, "gun": "shotgun", "agent": true}, {"x": -50, "z": 352, "gun": "rifle", "agent": true}],
+        "boss": [{"x": 428, "z": -126, "gun": "shotgun", "figure": "halvorsen", "health": 480}, {"x": 420, "z": -121}, {"x": 424, "z": -129, "gun": "rifle"}, {"x": 436, "z": -126}],
+        "boss2": [{"x": 446, "z": -131, "gun": "rifle"}, {"x": 440, "z": -127}],
+        "suits": [{"type": "sedan", "paint": "#17181a", "at": [214, -318, 2.9], "band": 0.95}, {"type": "sedan", "paint": "#17181a", "at": [205, -324, 1.4], "band": 0.92}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m16c_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-360.4, -250.6, 0.4], "cars": {"ride": true}, "allies": {"ellie": [-358.8, -249.6, 0], "ray": [-362, -249.6, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": -52, "z": 344.6, "r": 9, "stop": 4, "in": "ride", "need": "ride", "text": "Drive to the dockyard at Port Solara"},
+        {"type": "cutscene", "scene": "m16c_hale", "cars": {"suv1": true, "suv2": true, "ride": [-60, 344.6, 1.5708]}},
+        {"type": "kill_enemies", "groups": ["d1"], "swap": true, "text": "Spring the ambush", "posts": {"ellie": [-26.6, 355, 0], "ray": [-76.6, 355, 0]}, "say": ["ch3_end_c_12"], "hints": ["fast"], "checkpoint": {"player": [-51.4, 357, 0], "cars": {"ride": [-60, 344.6, 1.5708], "suv1": true, "suv2": true}, "allies": {"ellie": [-26.6, 355, 0], "ray": [-76.6, 355, 0]}}},
+        {"type": "switch_character", "to": "ellie", "text": "Switch to Ellie in the east lane", "posts": {"mathew": [-51.4, 366, 0]}},
+        {"type": "kill_enemies", "groups": ["d2"], "swap": true, "text": "Clear the east lane", "posts": {"mathew": [-51.4, 366, 0]}, "checkpoint": {"as": "ellie", "player": [-26.6, 355, 0], "cars": {"ride": [-60, 344.6, 1.5708], "suv1": true, "suv2": true}, "allies": {"mathew": [-51.4, 366, 0], "ray": [-76.6, 355, 0]}}},
+        {"type": "switch_character", "to": "ray", "text": "Switch to Ray in the west lane", "say": ["ch3_end_c_13"]},
+        {"type": "kill_enemies", "groups": ["d3"], "swap": true, "text": "Clear the west lane", "checkpoint": {"as": "ray", "player": [-76.6, 355, 0], "cars": {"ride": [-60, 344.6, 1.5708], "suv1": true, "suv2": true}, "allies": {"mathew": [-51.4, 366, 0], "ellie": [-26.6, 366, 0]}}},
+        {"type": "kill_enemies", "groups": ["hale", "h1"], "waves": [["h2"]], "overlap": 2, "boss": "hale", "swap": true, "text": "Take down Agent Hale", "posts": {"mathew": null, "ellie": null, "ray": null}, "say": ["ch3_end_c_14", "ch3_end_c_15"], "checkpoint": {"as": "ray", "player": [-76.6, 366, 0], "cars": {"ride": [-60, 344.6, 1.5708], "suv1": true, "suv2": true}, "allies": {"mathew": [-51.4, 366, 0], "ellie": [-26.6, 366, 0]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get to the car", "swap": true, "heat": {"min": 3, "max": 3, "frozen": true, "units": 2}, "stars": 3, "say": ["ch3_end_c_16", "ch3_end_c_17", "ch3_end_c_18"], "checkpoint": {"player": [-51.4, 352, 3.1416], "cars": {"ride": [-60, 344.6, 1.5708]}, "allies": {"ellie": [-50, 353, 3.1416], "ray": [-53, 353, 3.1416]}}},
+        {"type": "go_to", "x": 170, "z": -246, "r": 20, "in": "ride", "need": "ride", "swap": true, "text": "Get to Coral Strip before Halvorsen leaves"},
+        {"type": "stop_vehicle", "car": "truck", "at": 30, "speed": 20, "reach": 190, "in": "ride", "need": "ride", "swap": true, "chasers": ["suits"], "stops": [[224, -332], [330, -250], [408, -82], [374, 14], [229, -70], [258, -124], [234, -270], [224, -332]], "text": "Stop Halvorsen's truck. Ram it, or shoot it", "heat": {"min": 3, "max": 3, "frozen": true, "units": 2}, "stars": 3, "cars": {"truck": true}, "say": ["ch3_end_c_19", "ch3_end_c_20"], "checkpoint": {"player": [176, -306, 0], "in": "ride", "cars": {"ride": [186, -321, 1.5], "truck": [240, -332.6, 1.5708]}, "allies": {"ellie": [178, -306, 0], "ray": [180, -306, 0]}}},
+        {"type": "cutscene", "scene": "m16c_pier", "cars": {"truck": [409, -124.4, 1.9], "ride": [388, -108, -0.9]}, "heat": {"max": 0, "frozen": true}, "stars": 0},
+        {"type": "kill_enemies", "groups": ["boss"], "waves": [["boss2"]], "overlap": 2, "boss": "halvorsen", "swap": true, "text": "Take down Victor Halvorsen", "checkpoint": {"player": [401, -117, 1.8], "cars": {"truck": [409, -124.4, 1.9], "ride": [388, -108, -0.9]}, "allies": {"ellie": [400, -119.4, 1.8], "ray": [402, -114.6, 1.8]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get to the car", "swap": true, "heat": {"min": 6, "max": 6, "frozen": true, "units": 4}, "stars": 6, "say": ["ch3_end_c_24", "ch3_end_c_25"], "checkpoint": {"player": [396, -114, -1.5708], "cars": {"ride": [388, -108, -0.9]}, "allies": {"ellie": [397, -116, -1.5708], "ray": [398, -112, -1.5708]}}},
+        {"type": "go_to", "x": 240, "z": -128, "r": 22, "in": "ride", "need": "ride", "swap": true, "text": "Cross the island. Get to Highway 101", "say": ["ch3_end_c_26"]},
+        {"type": "go_to", "x": -60, "z": -126, "r": 20, "in": "ride", "need": "ride", "swap": true, "text": "Take Highway 101 over Bayview Core", "say": ["ch3_end_c_27"], "checkpoint": {"player": [226, -124, -1.5708], "in": "ride", "cars": {"ride": [222, -126, -1.5708]}, "allies": {"ellie": [228, -124, -1.5708], "ray": [230, -124, -1.5708]}}},
+        {"type": "go_to", "x": -236, "z": -216, "r": 20, "in": "ride", "need": "ride", "swap": true, "text": "Get to the Riverbend side", "say": ["ch3_end_c_28"], "barricade": {"at": [-196, -168], "yaw": -2.4, "half": 8, "lines": [{"side": "police", "type": "fed_suv", "back": 0, "slots": [-1, 1]}]}, "checkpoint": {"player": [-60, -123, -1.5708], "in": "ride", "cars": {"ride": [-64, -126, -1.5708]}, "allies": {"ellie": [-58, -123, -1.5708], "ray": [-56, -123, -1.5708]}}},
+        {"type": "go_to", "x": -363, "z": -241, "r": 8, "stop": 5, "in": "ride", "need": "ride", "swap": true, "text": "Drive home to Riverbend", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch3_end_c_29", "ch3_end_c_30"], "checkpoint": {"player": [-240, -226, -2], "in": "ride", "cars": {"ride": [-244, -226, -2.4]}, "allies": {"ellie": [-238, -226, 0], "ray": [-236, -226, 0]}}},
+        {"type": "cutscene", "scene": "m16c_end"}
+      ]
     }
   },
   "cutscenes": {
@@ -684,6 +1029,292 @@
         {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch2_m10_23"]},
         {"on": "ellie", "angle": 0.3, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch2_m10_24"]},
         {"on": "ray", "angle": 0.2, "angleTo": 0.05, "dist": 1.6, "height": 1.66, "lines": ["ch2_m10_25"]}
+      ]
+    },
+    "m11_open": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [4, -54, 0.9], "ellie": [5.6, -53.2, -2.2]},
+      "shots": [
+        {"rail": [[34, 16, -84], [22, 8, -72]], "look": [[2, 12, -48], [3, 3, -52]], "lines": ["ch3_m11_01"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m11_02"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_03"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m11_04"]},
+        {"on": "ellie", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_05"]}
+      ]
+    },
+    "m11_ambush": {
+      "people": ["halvorsen", "hale", "ellie"],
+      "place": {"hale": [227.4, -126.6, -1.5], "halvorsen": [228.4, -129.4, -1.5]},
+      "shots": [
+        {"rail": [[208, 5, -116], [212, 3, -120]], "look": [[236, 1, -128], [230, 1.6, -128]], "lines": ["ch3_m11_07"]},
+        {"on": "halvorsen", "angle": 0.35, "angleTo": 0.2, "dist": 2, "height": 1.66, "lines": ["ch3_m11_08"]},
+        {"rail": [[222, 1.9, -129], [221.4, 1.9, -128.6]], "look": [[212, 1.2, -125], [212, 1.2, -125]], "lines": ["ch3_m11_09"]},
+        {"on": "halvorsen", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_10"]},
+        {"on": "hale", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_11"]},
+        {"rail": [[221, 2, -121], [219, 2, -121]], "look": [[212, 1.2, -125], [212, 1.2, -125]], "lines": ["ch3_m11_12"]}
+      ]
+    },
+    "m11_end": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-132.6, 350, 0.4], "ellie": [-134.2, 350.6, 0.8], "ray": [-132.4, 352.8, -2.9]},
+      "shots": [
+        {"rail": [[-146, 6, 338], [-141, 3.4, 343]], "look": [[-133, 1, 354], [-133, 1.4, 351]], "lines": ["ch3_m11_18"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m11_19"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_20"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m11_21"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m11_22"]}
+      ]
+    },
+    "m12_open": {
+      "people": ["mathew", "ellie", "ray", "hale"],
+      "place": {"mathew": [-132.6, 350, 0.4], "ellie": [-134.2, 350.6, 0.8], "ray": [-132.4, 352.8, -2.9], "hale": [-129.4, 345.4, -0.5], "officer1": [-127.4, 343.6, -0.5], "officer2": [-131.8, 342.8, -0.1]},
+      "shots": [
+        {"rail": [[-143, 3, 357], [-139, 2.4, 355]], "look": [[-129, 1.4, 344], [-129.6, 1.5, 345]], "lines": ["ch3_m12_01"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m12_02"]},
+        {"on": "hale", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m12_03"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m12_04"]},
+        {"on": "hale", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m12_05"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m12_06"]},
+        {"on": "hale", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m12_07"]}
+      ]
+    },
+    "m12_end": {
+      "people": ["mathew", "ellie", "ray", "hale"],
+      "place": {"mathew": [20, 346.4, 0.4], "ellie": [18.4, 346.8, 0.6], "ray": [21.8, 346.8, 0.1], "hale": [21, 350, -2.9], "officer1": [23.4, 351.4, -2.7], "officer2": [18.6, 351.8, 3.0]},
+      "shots": [
+        {"rail": [[8, 4, 343], [12, 2.8, 345]], "look": [[21, 1.4, 349], [21, 1.5, 348.6]], "lines": ["ch3_m12_21"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m12_22"]},
+        {"on": "hale", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m12_23"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m12_24"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m12_25"]}
+      ]
+    },
+    "m13_smart": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-361.6, 2.3, -259.8], [-360.4, 2.1, -260.6]], "look": [[-354.6, 1.8, -263], [-355, 1.8, -263]], "lines": ["ch3_m13_01"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_02"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_03"]},
+        {"on": "$hacker", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_$hacker_01"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_05"]}
+      ]
+    },
+    "m13_loud": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-361.6, 2.3, -259.8], [-360.4, 2.1, -260.6]], "look": [[-354.6, 1.8, -263], [-355, 1.8, -263]], "lines": ["ch3_m13_01"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_02"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_04"]},
+        {"on": "$hacker", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_$hacker_01"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_05"]}
+      ]
+    },
+    "m13_emp": {
+      "people": ["ray"],
+      "place": {},
+      "shots": [
+        {"rail": [[214, 8, 304], [196, 6, 305]], "look": [[176, 3, 316], [168, 4, 317]], "place": {"ellie": [205, 307, -1.5708], "ray": [206.6, 308.4, -1.5708], "mathew": [203.6, 309.4, -1.5708]}, "lines": ["ch3_m13_08"]},
+        {"rail": [[158, 6.2, 309], [160, 5.8, 309.6]], "look": [[168, 4.6, 318], [166, 4.6, 317]], "lines": ["ch3_m13_09"]}
+      ]
+    },
+    "m13_end": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-363, 2.4, -249], [-362, 2.2, -256]], "look": [[-358, 1.6, -263], [-358, 1.6, -263]], "lines": ["ch3_m13_$hacker_03"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m13_28"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_29"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m13_30"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m13_31"]}
+      ]
+    },
+    "m14_open": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"ellie": [-357.4, -263.4, -2.0], "ray": [-359.6, -264.2, 1.3], "mathew": [-360.2, -261.2, 2.2]},
+      "shots": [
+        {"rail": [[-363, 2.6, -250], [-362, 2.2, -256]], "look": [[-358, 1.6, -263], [-358.4, 1.6, -263.4]], "lines": ["ch3_m14_01"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_02"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_03"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_04"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_05"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_06"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_07"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_08"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_09"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_10"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_11"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_12"]},
+        {"rail": [[-363, 3.4, -268], [-363, 3, -266]], "look": [[-363, 1.8, -240], [-363, 1.8, -244]], "lines": ["ch3_m14_13"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_14"]}
+      ]
+    },
+    "m14_end": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-132.6, 350, 0.4], "ellie": [-134.2, 350.6, 0.8], "ray": [-129.6, 353, -2.2]},
+      "shots": [
+        {"rail": [[-146, 6, 338], [-141, 3.4, 343]], "look": [[-133, 1, 354], [-133, 1.4, 351]], "lines": ["ch3_m14_23"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_24"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_25"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_26"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m14_27"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m14_28"]}
+      ]
+    },
+    "m15_smart": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-361.6, 2.3, -259.8], [-360.4, 2.1, -260.6]], "look": [[-354.6, 1.8, -263], [-355, 1.8, -263]], "lines": ["ch3_m15_01"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_02"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_03"]},
+        {"on": "$hacker", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_$hacker_01"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_07"]}
+      ]
+    },
+    "m15_loud": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-361.6, 2.3, -259.8], [-360.4, 2.1, -260.6]], "look": [[-354.6, 1.8, -263], [-355, 1.8, -263]], "lines": ["ch3_m15_01"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_02"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_04"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_05"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_06"]},
+        {"on": "$hacker", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_$hacker_01"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_07"]}
+      ]
+    },
+    "m15_end": {
+      "people": ["mathew", "ellie", "ray", "$hacker"],
+      "place": {"mathew": [-359.4, -263.4, 1.6], "ellie": [-357.6, -265, 0.9], "ray": [-357, -262.4, -2.0], "$hacker": [-359.2, -261, 2.0]},
+      "shots": [
+        {"rail": [[-363, 2.4, -249], [-362, 2.2, -256]], "look": [[-358, 1.6, -263], [-358, 1.6, -263]], "lines": ["ch3_m15_$hacker_03"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m15_28"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_29"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_m15_30"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_m15_31"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_m15_32"]}
+      ]
+    },
+    "m16a_open": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-360.4, -250.6, 0.5], "ellie": [-358.8, -249.6, -2.2], "ray": [-359.6, -247.8, -2.7]},
+      "shots": [
+        {"rail": [[-352, 5, -238], [-355, 3, -243]], "look": [[-360, 1.4, -250], [-360, 1.5, -249.6]], "lines": ["ch3_end_a_01"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_02"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch3_end_a_03"], "place": {"ray": [-363.6, -243, 0]}},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_04"]}
+      ]
+    },
+    "m16a_deal": {
+      "people": ["mathew", "ellie", "ray", "hale"],
+      "place": {"mathew": [-101, 349.4, 0.2], "ellie": [-102.8, 349, 0.4], "ray": [-99.4, 350, 0.1], "hale": [-100.4, 354, -3.0], "officer1": [-103.4, 355.2, 2.9], "officer2": [-98, 355.4, -2.9]},
+      "shots": [
+        {"rail": [[-110, 4, 345], [-107, 2.8, 347]], "look": [[-100, 1.4, 353], [-100.4, 1.5, 352.4]], "lines": ["ch3_end_a_07"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_a_08"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_09"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_a_10"]},
+        {"on": "hale", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_11"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_a_12"]}
+      ]
+    },
+    "m16a_ray": {
+      "people": ["mathew", "ellie", "ray", "hale"],
+      "place": {"ray": [-140.6, 337.6, 0.6, "pinned"], "mathew": [-138.8, 340, -2.4], "ellie": [-137, 340.6, -2.4]},
+      "shots": [
+        {"rail": [[-132, 3, 347], [-134.6, 2.2, 343.6]], "look": [[-141, 1, 336], [-140.6, 1.1, 337.6]], "lines": ["ch3_end_a_16"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.2, "lines": ["ch3_end_a_17"], "aim": 1.05},
+        {"card": "Hale's men were two minutes behind.", "time": 3},
+        {"on": "hale", "angle": 0.35, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch3_end_a_18"], "place": {"hale": [-139, 337, 0.4], "ray": [-160, 320, 0], "mathew": [-136, 342, 2.6], "ellie": [-134.4, 342.6, 2.6]}}
+      ]
+    },
+    "m16a_end": {
+      "mood": "sunset",
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [539, -156.6, 1.9], "ellie": [540.4, -157.8, 1.5]},
+      "shots": [
+        {"card": "SIX WEEKS LATER", "time": 2.8},
+        {"rail": [[505, 9, -140], [520, 5, -147]], "look": [[542, 1.4, -158], [540, 1.6, -157.6]], "dip": true, "lines": ["ch3_end_a_19"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_a_20"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_21"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_a_22"]},
+        {"on": "mathew", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_a_23"]},
+        {"rail": [[534, 2.2, -154.6], [526, 4.4, -150]], "look": [[541, 1.6, -158], [548, 2.4, -160]], "lines": ["ch3_end_a_24"]},
+        {"rail": [[526, 4.4, -150], [500, 22, -136]], "look": [[548, 2.4, -160], [560, 4, -164]], "time": 5}
+      ]
+    },
+    "m16b_open": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [-360.4, -250.6, 0.5], "ellie": [-358.8, -249.6, -2.2]},
+      "shots": [
+        {"rail": [[-352, 5, -238], [-355, 3, -243]], "look": [[-360, 1.4, -250], [-360, 1.5, -249.6]], "lines": ["ch3_end_b_01"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_b_02"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_b_03"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_b_04"]},
+        {"on": "ellie", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_b_05"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_b_06"]}
+      ]
+    },
+    "m16b_end": {
+      "mood": "sunset",
+      "people": [],
+      "place": {},
+      "props": [{"model": "plane", "x": -420, "y": 70, "z": 560, "yaw": -1.9}],
+      "shots": [
+        {"rail": [[-72, 2, 436], [-66, 2.4, 440]], "look": [[-84, 2, 452], [-84, 2.4, 452]], "time": 2.6},
+        {"high": true, "dip": true, "fov": 50, "time": 13, "rail": [[-436, 74, 540], [-428, 73, 538], [-416, 72, 540]], "look": [[-420, 70.6, 560], [-420, 70.6, 560], [-420, 70.6, 560]], "lines": ["ch3_end_b_12", "ch3_end_b_13", "ch3_end_b_14"]},
+        {"high": true, "fov": 46, "time": 9, "rail": [[-404, 76, 552], [-406, 74, 562], [-408, 73, 572]], "look": [[-422, 70.4, 560], [-422, 70.4, 560], [-422, 70.4, 560]], "lines": ["ch3_end_b_15", "ch3_end_b_16"]},
+        {"high": true, "fov": 54, "time": 12, "rail": [[-400, 82, 590], [-380, 90, 610], [-350, 104, 636]], "look": [[-424, 70, 560], [-424, 70, 556], [-430, 66, 540]], "lines": ["ch3_end_b_17", "ch3_end_b_18", "ch3_end_b_19"]}
+      ]
+    },
+    "m16c_open": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-360.4, -250.6, 0.5], "ellie": [-358.8, -249.6, -2.2], "ray": [-359.6, -247.8, -2.7]},
+      "shots": [
+        {"rail": [[-352, 5, -238], [-355, 3, -243]], "look": [[-360, 1.4, -250], [-360, 1.5, -249.6]], "lines": ["ch3_end_c_01"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_02"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_03"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_04"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_05"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_06"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_07"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_08"]}
+      ]
+    },
+    "m16c_hale": {
+      "people": ["mathew", "hale"],
+      "place": {"hale": [-51.6, 376, 3.1416], "mathew": [-51.4, 357, 0]},
+      "shots": [
+        {"rail": [[-58, 9, 346], [-54, 4, 352]], "look": [[-51.6, 1.6, 372], [-51.6, 1.6, 376]], "lines": ["ch3_end_c_09"]},
+        {"rail": [[-53, 1.9, 372.4], [-52.6, 1.9, 373.2]], "look": [[-51.6, 1.55, 376], [-51.6, 1.55, 376]], "lines": ["ch3_end_c_10"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_11"]}
+      ]
+    },
+    "m16c_pier": {
+      "people": ["halvorsen", "ray", "mathew"],
+      "place": {"halvorsen": [428, -126, -1.4], "mathew": [401, -117, 1.8], "ellie": [400, -119.4, 1.8], "ray": [402, -114.6, 1.8]},
+      "shots": [
+        {"rail": [[408, 3, -112], [412, 2.4, -116]], "look": [[430, 1.4, -127], [428, 1.6, -126]], "lines": ["ch3_end_c_21"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_22"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_23"]}
+      ]
+    },
+    "m16c_end": {
+      "mood": "sunset",
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [539, -156.6, 1.9], "ellie": [540.4, -157.8, 1.5], "ray": [538.2, -158.6, 1.3]},
+      "shots": [
+        {"card": "SIX WEEKS LATER", "time": 2.8},
+        {"rail": [[505, 9, -140], [520, 5, -147]], "look": [[542, 1.4, -158], [540, 1.6, -157.6]], "dip": true, "lines": ["ch3_end_c_31"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_32"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.2, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_33"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.15, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_34"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.15, "dist": 1.8, "height": 1.66, "lines": ["ch3_end_c_35"]},
+        {"on": "mathew", "angle": 0.35, "angleTo": 0.2, "dist": 1.7, "height": 1.66, "lines": ["ch3_end_c_36"]},
+        {"rail": [[533, 2.2, -154], [526, 4.4, -150]], "look": [[541, 1.6, -158], [548, 2.4, -160]], "lines": ["ch3_end_c_37"]},
+        {"rail": [[526, 4.4, -150], [480, 30, -128]], "look": [[548, 2.4, -160], [560, 4, -164]], "time": 6}
       ]
     }
   }

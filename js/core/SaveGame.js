@@ -1,7 +1,7 @@
 // Progress in localStorage. Every read is checked, so a damaged or outdated save falls back to
 // defaults instead of breaking the game.
 const KEY = 'hitSolara.save';
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 // Upgrades older saves one version at a time: { fromVersion: (data) => newerData }.
 const MIGRATIONS = {
@@ -11,6 +11,11 @@ const MIGRATIONS = {
   2: (data) => ({ ...data, version: 3, campaign: { done: [], seen: [] }, unlocks: {}, crew: { ...data.crew, active: 'mathew' } }),
   // Version 4 added heist plans.
   3: (data) => ({ ...data, version: 4, campaign: { ...data.campaign, plans: {} } }),
+  // Version 5 hires one person per job, so a plan's crew has a slot for each.
+  4: (data) => ({
+    ...data, version: 5,
+    campaign: { ...data.campaign, plans: Object.fromEntries(Object.entries(data.campaign?.plans ?? {}).map(([id, plan]) => [id, { ...plan, crew: { hacker: plan?.crew } }])) },
+  }),
 };
 
 export const number = (value, fallback, min = -Infinity, max = Infinity) => (

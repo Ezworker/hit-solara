@@ -48,7 +48,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - Report crimes with `ActionLayer.crime(type, x, z)`. Points, star levels, units and roles live in `data/wanted.json`.
 - Missions control heat with `WantedSystem.setHeatOverride({ min, max, frozen, noDecay })`, and `null` to release it.
 - Police and hostile drivers are people in `PedestrianPool` with a `brain(person, dt)` function.
-- Sounds are synthesised in `js/core/Sfx.js`. Spoken lines go through `VoiceSystem.say(tag)`; add an `.mp3` by listing its line id in `data/audio.json`.
+- Sounds are synthesised in `js/core/Sfx.js`. Spoken lines go through `VoiceSystem.say(tag)`; clips come from the voice generator (see Voices).
 
 ## Sandbox systems
 - `js/gameplay/Sandbox.js` connects characters, shops, stick-ups, phone, statistics and saves. Like `ActionLayer`, it has `frame()` (real time) and `step()` (game time).
@@ -65,12 +65,17 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 
 ## Story canon: Chapter 2, "Riverbend Exile"
 - Laying Low, Bad Timing (Ray Mercer joins), Loose Ends (Viktor dies), Casing the Strip (Dex, played as Ray), The Coral Strip Vault (Heist 1).
-- It ends with the vault tray tagged as Victor Halvorsen's property. Halvorsen and Agent Hale are only named so far; their models are ready for Chapter 3, "High Tide".
+- It ends with the vault tray tagged as Victor Halvorsen's property.
+
+## Story canon: Chapter 3, "High Tide"
+- New Money, Old Enemies (Halvorsen and Agent Marcus Hale ambush them), Under the Thumb (Hale's blackmail), Causeway Convoy (Heist 2), Cracks in the Crew (Ray once testified for Hale), Bayview Federal Reserve (Heist 3), The Call.
+- The Call has three endings: A "Cut the Deal", B "Take the Cash & Run", C "High Tide" (the true ending). After A or B, Ray is locked in free roam until C is finished. Once C is finished, nothing takes Ray away again.
 - US English spelling in everything the player reads.
 
 ## Story unlocks
 - `js/gameplay/Unlocks.js` owns what is open. Items and their "how to unlock" text: `data/unlocks.json`. Missions open items with `grants: { start, pass }` in `data/missions.json`.
 - Anything new that the story should gate asks `unlocks.has(id)` or `unlocks.reason(id)`. Zones are matched by kind, safehouses by zone id.
+- An ending takes items away with `loses` (see `Unlocks.revoke`), unless the ending named in `keeps` is done. The item's `gone` text says how to get it back.
 - DEV mission buttons grant everything earlier missions open. `Unlock All (Sandbox)` opens everything.
 
 ## Story missions
@@ -78,19 +83,27 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - Objective types live in `js/gameplay/Objectives.js` as `{ begin, step, skip }`. Every type needs a working `skip`, because DEV and the tests use it. One-off set pieces go in `MissionEvents.js`.
 - A stage with `checkpoint` must describe its whole setup (player, cars, allies), because Retry and DEV jumps build the scene from it alone. Heat is inherited from earlier stages.
 - `heat` on a stage is passed to `setHeatOverride`. `{ "max": 0, "frozen": true }` switches the police off.
+- A mission with `choices` is offered through a ringing phone and `js/ui/Finale.js`, which also shows the credits. Each ending is its own mission with `parent`. Any ending completes the campaign and turns on Replay in the phone's log.
+- `stop_vehicle` chases a car around `stops` until its health falls to `at`. `mood: "sunset"` on a cutscene changes the light.
 - Other stage keys: `patrol` (police on foot), `people` (bystanders), `maxStars` (fail above it), `patience` (slower arrests), `barricade`.
 - Mission vehicles set `vehicle.mission`, and story people set `keep`, so streaming never removes them. `cleanUp()` must undo everything a mission adds.
 - Roles in `PedestrianPool`: `civ`, `cop`/`swat`/`fed`, `gang` (Syndicate enforcers) and `ally` (companions; the player cannot hit them). `figure: 'name'` draws a person with a full hero model.
-- Story lines live in `data/dialogue_ch1.json` and `data/dialogue_ch2.json`, with ids like `ch2_m6_01` and speaker ids. Never renumber published ids: voice files use them.
+- Story lines live in `data/dialogue_ch1.json` to `data/dialogue_ch3.json`, with ids like `ch2_m6_01` and speaker ids. Never renumber published ids: voice files use them.
 - Progress is saved only when a mission is passed or exited, never in the middle of one.
 
 ## Heists
-- `data/heists.json` holds each heist: gross take, approaches, crew (cut, alarm window, vault time, glitch) and blueprint. `js/gameplay/Heists.js` owns plans, payout and the vault door; `js/ui/HeistBoard.js` is the board. Add a heist there, not in code.
-- A heist mission sets `heist: true` and `variants: { smart, loud }` instead of `stages`. In its data, `$crew`, `"$window"` and `"$vault"` stand for the hired specialist and their numbers.
+- `data/heists.json` holds each heist: gross take, approaches, `slots` with the people for hire (cut, alarm window, vault time, glitch), `door` per approach and blueprint. `js/gameplay/Heists.js` owns plans, payout and vault doors; `js/ui/HeistBoard.js` is the board. Add a heist there, not in code.
+- A heist mission sets `heist: true` and `variants: { smart, loud }` instead of `stages`. In its data, `$hacker`, `$driver` and `$gunman` stand for who was hired, and quoted names like `"$window"` for their numbers. `getaway` names the vehicle whose damage is charged.
 - It starts from the board (at the hideout or in the phone), never from a start marker. Plans are saved in `campaign.plans`. Finished heists can be played again.
 
+## Voices
+- `tools/generate_voices.py` turns every line in `data/dialogue_*.json` into `assets/audio/voices/<line_id>.mp3` and lists the clips in `data/audio.json` (`{ line_id: path }`). Run it with `--dry-run` after changing dialogue.
+- Normally it runs from the "Generate voices" GitHub Action. Never list a clip by hand: only files that exist may be in `data/audio.json`.
+- A new speaker needs an entry in `CAST` in that script.
+- When a line's text changes, delete its `.mp3`, because existing clips are skipped.
+
 ## Planned systems (build only in their phase)
-- Phase 6B: Chapter 3 (Missions 11 to 16), heists 2 and 3, endings, offline pre-generated Edge-TTS voices.
+- Android APK packaging.
 
 ## Target folder tree
 ```

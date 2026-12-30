@@ -35,7 +35,7 @@ export class Sandbox {
       player, action, bubble, rig, camera, data: data.crew,
       events: {
         blocked: actions.flash,
-        sealed: (id) => this.unlocks.reason(id),
+        sealed: (id) => (this.playable(id) ? null : this.unlocks.reason(id)),
         whereabouts: (id) => this.onSwitch?.find(id) ?? this.crew.members[id],
         near: (id, swap) => this.changeOver(id, swap),
         depart: (id) => {
@@ -107,6 +107,12 @@ export class Sandbox {
         const why = this.story.heists.openBoard();
         if (why) this.phone.say(why);
       },
+      onAnswer: () => this.story.answer(),
+      onReplay: (id) => {
+        const why = this.story.replay(id);
+        if (why) this.phone.say(why);
+      },
+      complete: () => Boolean(this.story?.endings.length),
       log: () => this.story?.log() ?? [],
       stats: () => [
         ['Cash', `$${action.state.cash.toLocaleString('en-US')}`], ['Highest wanted level survived', '★'.repeat(this.stats.best) || 'None'],
@@ -138,6 +144,9 @@ export class Sandbox {
 
   get members() { return this.data.crew.order.map((id) => ({ id, ...this.data.crew.members[id] })); }
 
+  // Someone an ending took away can still be played while they are on a replayed job.
+  playable(id) { return this.unlocks.has(id) || (this.unlocks.lost.has(id) && Boolean(this.story?.companion(id))); }
+
   // Someone new or somewhere new is open.
   applyUnlocks() {
     this.action.radio.enabled = this.unlocks.has('policeRadio');
@@ -149,8 +158,8 @@ export class Sandbox {
   }
 
   showCharacter() {
-    const { hud, crew, members, unlocks } = this;
-    hud.setCharacter(members.map((m) => ({ letter: m.letter, active: m.id === crew.active, locked: !unlocks.has(m.id) })));
+    const { hud, crew, members } = this;
+    hud.setCharacter(members.map((m) => ({ letter: m.letter, active: m.id === crew.active, locked: m.id !== crew.active && !this.playable(m.id) })));
     this.phone.setActive(crew.active);
   }
 
@@ -161,7 +170,7 @@ export class Sandbox {
     const m = crew.members[id];
     return {
       name: m.short, place: world.landDistance(m.x, m.z).owner?.name ?? 'At sea', ammo: m.role, current: id === crew.active,
-      locked: !this.unlocks.has(id), health: m.health / state.config.max, armor: m.armor / m.maxArmor, focus: m.focus / state.config.max,
+      locked: id !== crew.active && !this.playable(id), health: m.health / state.config.max, armor: m.armor / m.maxArmor, focus: m.focus / state.config.max,
     };
   }
 

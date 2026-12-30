@@ -5,6 +5,7 @@ export class Unlocks {
   constructor(data, onChange) {
     Object.assign(this, { data, onChange });
     this.open = new Set(data.start);
+    this.lost = new Set(); // Taken away by an ending.
   }
 
   has(id) { return this.open.has(id); }
@@ -15,7 +16,8 @@ export class Unlocks {
   // Why something is closed, ready to show, or null when it is open.
   reason(id) {
     if (this.has(id)) return null;
-    const { name, how } = this.data.items[id];
+    const { name, how, gone } = this.data.items[id];
+    if (this.lost.has(id)) return `${name} is gone — ${gone}`;
     return `${name} ${name.endsWith('s') ? 'are' : 'is'} locked — ${how}`;
   }
 
@@ -27,21 +29,34 @@ export class Unlocks {
 
   grant(ids) {
     const fresh = ids.filter((id) => !this.open.has(id));
-    for (const id of fresh) this.open.add(id);
+    for (const id of fresh) {
+      this.open.add(id);
+      this.lost.delete(id);
+    }
     if (fresh.length) this.onChange();
+  }
+
+  revoke(ids) {
+    for (const id of ids) {
+      this.open.delete(id);
+      this.lost.add(id);
+    }
+    this.onChange();
   }
 
   grantAll() { this.grant(Object.keys(this.data.items)); }
 
-  // For the save: { characters: [...], safehouses: [...], features: [...] }.
+  // For the save: { characters: [...], safehouses: [...], features: [...], lost: [...] }.
   snapshot() {
-    const out = { characters: [], safehouses: [], features: [] };
+    const out = { characters: [], safehouses: [], features: [], lost: [...this.lost] };
     for (const id of this.open) out[this.data.items[id].kind].push(id);
     return out;
   }
 
   restore(saved) {
-    const ids = Object.values(saved ?? {}).filter(Array.isArray).flat();
-    this.grant(ids.filter((id) => typeof id === 'string' && Object.hasOwn(this.data.items, id)));
+    const known = (lists) => lists.filter(Array.isArray).flat().filter((id) => typeof id === 'string' && Object.hasOwn(this.data.items, id));
+    const { lost, ...open } = saved ?? {};
+    this.grant(known(Object.values(open)));
+    this.revoke(known([lost]).filter((id) => this.data.items[id].gone));
   }
 }

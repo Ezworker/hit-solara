@@ -56,7 +56,65 @@ function steerAlong(car, path, at, speed) {
   return i;
 }
 
+// The quickest way by road through a list of places.
+const routeThrough = (e, stops) => stops.slice(1).flatMap(([x, z], i) => e.action.routes.route(stops[i][0], stops[i][1], x, z) ?? []);
+
+// Nothing holds up a vehicle that has somewhere to be.
+function clearAhead(e, p) {
+  for (const v of [...e.city.traffic.cars]) {
+    const dx = v.physics.x - p.x;
+    const dz = v.physics.z - p.z;
+    if (Math.hypot(dx, dz) < 24 && dx * p.box.s + dz * p.box.c > 0) e.city.traffic.recycle(v);
+  }
+}
+
 export const OBJECTIVES = {
+  // { car, stops: [[x, z], ...], speed, reach, at }. Chase a vehicle that runs a circuit of stops, until its health
+  // is down to "at" percent.
+  stop_vehicle: {
+    begin(e, s) {
+      const car = e.cars.get(s.car);
+      car.driver = { gang: true, onRails: false, speed: 0, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false } };
+      e.convoy = { car, prey: true, path: routeThrough(e, s.stops), at: 0, lost: 0, stuck: 0, backing: 0 };
+    },
+    step(e, s, dt) {
+      const c = e.convoy;
+      const { car, path } = c;
+      const { physics: p } = car;
+      if (car.health <= s.at || car.wrecked || p.dead || !car.driver?.gang) {
+        this.end(e);
+        return true;
+      }
+      const d = Math.hypot(p.x - e.body.x, p.z - e.body.z);
+      e.goal({ x: p.x, z: p.z, r: 3 });
+      if (c.at >= path.length - 1) c.at = 0;
+      c.at = steerAlong(car, path, c.at, d < 40 ? s.speed : s.speed * 0.75); // Never quite out of reach.
+      c.stuck = Math.abs(p.speed) < 1 ? c.stuck + dt : 0;
+      if (c.stuck > 1.5) c.backing = 1.2;
+      c.backing = Math.max(0, c.backing - dt);
+      if (c.backing > 0) Object.assign(car.driver.controls, { throttle: 0, brake: 1, steer: -car.driver.controls.steer });
+      clearAhead(e, p);
+      c.lost = d > s.reach ? c.lost + dt : 0;
+      e.hud.setProgress(car.name.toUpperCase(), Math.max(0, (car.health - s.at) / (100 - s.at)));
+      e.setText(c.lost > 0 ? `Catch up! (${Math.max(0, Math.ceil(10 - c.lost))}s)` : s.text);
+      if (c.lost > 10) e.fail('Lost Target', `${car.name} got away.`);
+      return false;
+    },
+    end(e) {
+      const { car } = e.convoy;
+      car.driver = null;
+      Object.assign(car.physics, { vx: 0, vz: 0, yawRate: 0 });
+      e.convoy = null;
+      e.hud.setProgress(null, 0);
+    },
+    skip(e, s) {
+      const { x, z } = e.convoy.car.physics;
+      if (s.in && e.player.vehicle !== e.cars.get(s.in)) e.board(s.in);
+      e.jump(x + 7, z + 7);
+      this.end(e);
+    },
+  },
+
   // { car, road, from, to, speed, reach }. Stay close to a moving vehicle until it gets where it is going.
   tail_vehicle: {
     begin(e, s) {
@@ -74,11 +132,7 @@ export const OBJECTIVES = {
       e.goal({ x: p.x, z: p.z, r: 3 });
       if (left < 12 || c.at >= path.length - 1) Object.assign(car.driver.controls, { throttle: 0, brake: p.speed > 0.5 ? 1 : 0, steer: 0, handbrake: true });
       else c.at = steerAlong(car, path, c.at, s.speed);
-      for (const v of [...e.city.traffic.cars]) { // Nothing holds it up.
-        const dx = v.physics.x - p.x;
-        const dz = v.physics.z - p.z;
-        if (Math.hypot(dx, dz) < 24 && dx * p.box.s + dz * p.box.c > 0) e.city.traffic.recycle(v);
-      }
+      clearAhead(e, p);
       c.lost = d > s.reach ? c.lost + dt : 0;
       e.setText(c.lost > 0 ? `Catch up with the ${car.name.toLowerCase()} (${Math.max(0, Math.ceil(8 - c.lost))}s)` : s.text);
       if (c.lost > 8) {
@@ -104,7 +158,7 @@ export const OBJECTIVES = {
     },
   },
 
-  // { items: [{ x, z, y, model, vault }], hold, verb, window, vaultAt, exit: { x, z, r },
+  // { items: [{ x, z, y, model, vault }], hold, verb, window, vaultAt, vaultLabel, exit: { x, z, r },
   // exitText, alarm: { say, stars } }. Hold still next to each thing to take it. With a window, the alarm goes off when
   // it runs out, or at the first gunshot. A bad hacker's glitch costs time. With an exit, the player may leave early and lose the rest.
   collect: {
@@ -114,6 +168,7 @@ export const OBJECTIVES = {
         if (model) {
           model.position.set(item.x, e.world.getGroundHeightAt(item.x, item.z) + (item.y ?? 0), item.z);
           model.rotation.y = item.yaw ?? 0;
+          model.visible = !item.vault || e.heists.vaultOpen;
           e.scene.add(model);
           e.loot.push(model);
         }
@@ -138,7 +193,7 @@ export const OBJECTIVES = {
       const count = `${run.loot.got}/${run.loot.of}`;
       if (within) e.hud.setProgress(`${s.verb} ${count}`, Math.min(1, run.held / s.hold));
       else if (run.left !== null && !run.tripped) e.hud.setProgress(`ALARM WINDOW ${Math.ceil(run.left)}s`, run.left / s.window);
-      else if (waiting && s.vaultAt) e.hud.setProgress(`VAULT OPENS IN ${Math.max(0, Math.ceil(s.vaultAt - run.time))}s`, Math.min(1, run.time / s.vaultAt));
+      else if (waiting && s.vaultAt) e.hud.setProgress(`${s.vaultLabel ?? 'VAULT OPENS'} IN ${Math.max(0, Math.ceil(s.vaultAt - run.time))}s`, Math.min(1, run.time / s.vaultAt));
       else e.hud.setProgress(null, 0);
       e.setText(waiting ? s.waitText : run.tripped ? s.alarmText : `${s.text} (${count})`);
       const leaving = s.exit && run.loot.got > 0 && Math.hypot(s.exit.x - e.body.x, s.exit.z - e.body.z) < s.exit.r;
@@ -151,10 +206,11 @@ export const OBJECTIVES = {
       const { run, action } = e;
       if (s.vaultAt && !e.heists.vaultOpen && run.time > s.vaultAt) {
         e.heists.setVault(true);
+        for (const q of run.items) if (q.model && !q.taken) q.model.visible = true;
         action.voice.cue(s.vaultSay);
       }
       if (run.left === null || run.tripped) return;
-      const glitch = e.heists.hired(run.id)?.glitch;
+      const glitch = e.heists.hacker(run.id)?.glitch;
       run.left = Math.max(0, run.left - dt);
       if (glitch && !run.glitched && run.time > glitch.at) {
         run.glitched = true;
@@ -238,11 +294,13 @@ export const OBJECTIVES = {
     },
   },
 
-  // { x, z, r, in: vehicle that must be driven there, foot, stop: top speed on arrival, clear: chasers to lose first }
+  // { x, z, r, in: vehicle that must be driven there, foot, stop: top speed on arrival, clear: chasers to lose first,
+  // offroad: no road leads there, so draw no route }
   go_to: {
     begin(e, s) {
       e.goal(s);
-      e.gps(s);
+      if (s.offroad) e.minimap.setWaypoint(null);
+      else e.gps(s);
     },
     step(e, s) {
       const { body, player, chase, action } = e;
@@ -251,7 +309,8 @@ export const OBJECTIVES = {
         return false;
       }
       e.goal(s);
-      const near = Math.hypot(body.x - s.x, body.z - s.z) < s.r && Math.abs(e.world.getGroundHeightAt(s.x, s.z, body.y + 2) - body.y) < 3;
+      const level = player.vehicle?.isBoat ? body.y : e.world.getGroundHeightAt(s.x, s.z, body.y + 2);
+      const near = Math.hypot(body.x - s.x, body.z - s.z) < s.r && Math.abs(level - body.y) < 3;
       if (s.clear && !e.run.shaken && chase.lost(s.clear)) {
         e.run.shaken = true;
         action.voice.cue(s.clearSay);

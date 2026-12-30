@@ -3,11 +3,11 @@
   "items": {
     "mathew": { "kind": "characters", "name": "Mathew" },
     "ellie": { "kind": "characters", "name": "Ellie", "how": "complete Out the Gate" },
-    "ray": { "kind": "characters", "name": "Ray", "how": "complete Bad Timing" },
+    "ray": { "kind": "characters", "name": "Ray", "how": "complete Bad Timing", "gone": "play the High Tide ending to bring Ray back" },
     "driftwood_motel": { "kind": "safehouses", "name": "Driftwood Motel", "how": "complete Last Call" },
     "riverbend_barn": { "kind": "safehouses", "name": "Riverbend Barn", "how": "complete No Way Home" },
     "pier9_houseboat": { "kind": "safehouses", "name": "Pier 9 Houseboat", "how": "complete Bad Timing" },
-    "bayview_safehouse": { "kind": "safehouses", "name": "Bayview Safehouse", "how": "Chapter 3" },
+    "bayview_safehouse": { "kind": "safehouses", "name": "Bayview Safehouse", "how": "complete New Money, Old Enemies" },
     "gunShops": { "kind": "features", "name": "Gun shops", "how": "start Last Few Bucks" },
     "storeRobberies": { "kind": "features", "name": "Store stick-ups", "how": "complete Last Few Bucks" },
     "modGarages": { "kind": "features", "name": "Garages", "how": "start Old Habits" },

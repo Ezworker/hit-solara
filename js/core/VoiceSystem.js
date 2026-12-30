@@ -4,9 +4,10 @@ import { getAudio } from './Sfx.js';
 
 const FILTERED = new Set(['police_radio', 'phone']);
 const MAX_WAITING = 3;
+const KEPT = 14; // Decoded clips held in memory.
 
 export class VoiceSystem {
-  // lines: [{ id, tag, channel, speaker, text }]. Story lines have no tag. They are played by id. clips: { lineId: './assets/audio/voices/x.mp3' }.
+  // lines: [{ id, tag, channel, speaker, text }]. Story lines have no tag. They are played by id. clips: { lineId: 'assets/audio/voices/x.mp3' }.
   // onLine(line, seconds) shows the text.
   constructor(lines, clips, onLine) {
     Object.assign(this, { clips, onLine });
@@ -22,6 +23,7 @@ export class VoiceSystem {
     this.left = 0;
     this.last = null;
     this.buffers = new Map();
+    this.playing = null; // The clip being heard, or fetched.
   }
 
   // Queues one story line after any other story lines, ahead of everything else.
@@ -59,6 +61,13 @@ export class VoiceSystem {
   // chatter: only drop radio calls and street talk, and keep story lines.
   clear(chatter = false) {
     this.queue = chatter ? this.queue.filter((line) => !line.tag) : [];
+    if (!chatter || this.playing?.line.tag) this.hush();
+  }
+
+  // Cuts off the current clip.
+  hush() {
+    this.playing?.source?.stop();
+    this.playing = null;
   }
 
   update(dt) {
@@ -73,21 +82,27 @@ export class VoiceSystem {
   }
 
   async play(line) {
+    this.hush();
     const audio = getAudio();
     if (!audio) return;
     const url = this.clips[line.id];
     if (FILTERED.has(line.channel)) this.squelch(audio);
     if (!url) return;
+    const mine = { line, source: null };
+    this.playing = mine;
     try {
       if (!this.buffers.has(url)) {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`${url}: ${response.status}`);
         this.buffers.set(url, await audio.context.decodeAudioData(await response.arrayBuffer()));
+        if (this.buffers.size > KEPT) this.buffers.delete(this.buffers.keys().next().value);
       }
+      if (this.playing !== mine) return; // Skipped while it loaded.
       const source = audio.context.createBufferSource();
       source.buffer = this.buffers.get(url);
       source.connect(FILTERED.has(line.channel) ? this.radioInput(audio) : audio.output);
       source.start();
+      mine.source = source;
       this.left = source.buffer.duration + 0.3;
     } catch (error) {
       console.error('Voice clip failed:', error);

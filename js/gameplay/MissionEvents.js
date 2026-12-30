@@ -5,7 +5,14 @@ const FLIP = 2.3; // Seconds from the blowout to the roof.
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export const EVENTS = {
-  // Gasoline goes up. s: { points: [[x, z], ...] }. One blast per point, then the place burns for a while.
+  // Fades out and puts everyone in a vehicle that cannot be reached on foot. s: { car }.
+  board(engine, s) {
+    engine.fade(() => engine.board(s.car));
+    return { step: () => true, finish: () => engine.board(s.car) }; // The mission waits for the fade by itself.
+  },
+
+  // Something goes up. s: { points: [[x, z], ...], open }. One blast per point, then the place burns for a while.
+  // open: the first blast also opens the vault.
   torch(engine, s) {
     const { city, world, rig } = engine;
     let time = 0;
@@ -15,6 +22,7 @@ export const EVENTS = {
         time += dt;
         if (lit < s.points.length && time > lit * 0.7) {
           const [x, z] = s.points[lit++];
+          if (s.open && lit === 1) engine.heists.setVault(true);
           city.blast(x, world.getGroundHeightAt(x, z), z, { radius: 7, push: 8, damage: 60, hurt: 160 }, false);
           rig.addShake(0.6);
         }
@@ -22,9 +30,9 @@ export const EVENTS = {
           city.particles.emit('fire', 1, x + (Math.random() - 0.5) * 5, 0.4, z + (Math.random() - 0.5) * 5, 0, 1, 0, 2.2);
           if (Math.random() < 0.3) city.particles.emit('smoke', 1, x, 3, z, 0, 2, 0, 1.6);
         }
-        return time > s.points.length * 0.7 + 2.5;
+        return time > s.points.length * 0.7 + (s.burn ?? 2.5);
       },
-      finish() {},
+      finish() { if (s.open) engine.heists.setVault(true); },
     };
   },
 

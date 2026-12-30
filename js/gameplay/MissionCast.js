@@ -8,6 +8,7 @@ const SOUND = {
   shotgun: { tone: 850, decay: 0.32, gain: 0.5, thump: 75 },
 };
 const UNIFORM = { shirts: ['#5c6470'], pants: ['#23262c'] };
+const AGENT = { shirts: ['#1d2126', '#2a2f36'], pants: ['#17191d'] };
 const COVER_REACH = 10;
 const CATCH_UP = 45; // Left this far behind, a companion rejoins out of sight.
 const nearby = [];
@@ -141,13 +142,13 @@ export class MissionCast {
   // --- Enforcers -------------------------------------------------------------
 
   // def: { x, z, yaw, gun, calm, plain, figure, health }. calm guards wait until they notice trouble. plain ones
-  // wear a company uniform. figure gives a boss their own model.
-  addEnemy(group, { x, z, yaw = 0, gun = 'pistol', calm = false, plain = false, figure, health }) {
+  // wear a company uniform, and agents a dark vest. figure gives a boss their own model.
+  addEnemy(group, { x, z, yaw = 0, gun = 'pistol', calm = false, agent = false, plain = agent, figure, health }) {
     const base = this.roles[gun === 'pistol' ? 'enforcer' : `enforcer_${gun}`];
     const role = health ? { ...base, health } : base;
     this.people.makeRoom();
     const o = this.people.create(x, this.world.getGroundHeightAt(x, z), z, yaw, {
-      role: 'gang', group, keep: true, gun, calm, plain, figure, ...(plain ? { outfit: UNIFORM } : {}), post: { x, z, yaw }, cool: 0.5 + Math.random(), blind: 0, plan: Math.random(), look: Math.random() * 0.3,
+      role: 'gang', group, keep: true, gun, calm, plain, figure, ...(plain ? { outfit: agent ? AGENT : UNIFORM } : {}), post: { x, z, yaw }, cool: 0.5 + Math.random(), blind: 0, plan: Math.random(), look: Math.random() * 0.3,
     });
     if (!o) return;
     o.health = o.full = role.health;

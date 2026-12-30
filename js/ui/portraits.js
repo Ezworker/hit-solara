@@ -6,6 +6,10 @@ const LOOKS = {
   lou: { skin: '#cf9a72', hair: '#2b2b2b', top: '#7a3b2a', back: '#42342a', style: 'cap' },
   dex: { skin: '#b98a68', hair: '#23262c', top: '#23262c', back: '#24384a', style: 'hood' },
   rookie: { skin: '#dbb08e', hair: '#7a4b2c', top: '#4d7a5a', back: '#33473a', style: 'glasses' },
+  nico: { skin: '#c48f68', hair: '#17181a', top: '#7a2f2a', back: '#3f2a2a', style: 'short' },
+  junior: { skin: '#dbb08e', hair: '#b5813f', top: '#3f7fae', back: '#2d4356', style: 'cap' },
+  vega: { skin: '#a87552', hair: '#17181a', top: '#3a4038', back: '#2a3028', style: 'beard' },
+  cobb: { skin: '#e0b596', hair: '#8a4a25', top: '#8a6a3c', back: '#46392a', style: 'short' },
 };
 const HAIR = {
   hood: (c) => `<path d="M12 30c-3-16 4-23 12-23s15 7 12 23c-1-10-4-16-12-16s-11 6-12 16z" fill="${c}"/><path d="M17 20h6v4h-6zM25 20h6v4h-6z" fill="#7fd3e8" opacity="0.85"/>`,

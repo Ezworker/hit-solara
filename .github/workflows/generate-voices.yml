@@ -1,0 +1,62 @@
+name: Generate voices
+
+on:
+  workflow_dispatch:
+    inputs:
+      chapter:
+        description: Which lines to voice
+        type: choice
+        default: all
+        options: [all, ambient, ch1, ch2, ch3]
+
+permissions:
+  contents: write
+  pages: write # Lets the last step publish the new clips.
+
+concurrency:
+  group: generate-voices
+
+jobs:
+  voices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CHAPTER: ${{ inputs.chapter }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install edge-tts
+      - run: python tools/generate_voices.py --dry-run
+
+      - name: Generate the clips
+        id: speak
+        continue-on-error: true # Clips that did work are still saved below.
+        run: python tools/generate_voices.py --chapter "$CHAPTER"
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/audio.json assets/audio/voices
+          if git diff --cached --quiet; then
+            echo "Nothing new to save."
+            exit 0
+          fi
+          git commit -m "Add voice clips ($CHAPTER)"
+          git pull --rebase origin "$BRANCH"
+          git push origin "HEAD:$BRANCH"
+
+      # GitHub Pages does not rebuild by itself after a push made by a workflow.
+      - name: Publish on GitHub Pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Could not start a Pages build. Push any commit to publish the clips."
+
+      - name: Report lines that failed
+        if: steps.speak.outcome == 'failure'
+        run: |
+          echo "::error::Some lines have no clip yet. Run this workflow again to fill the gaps."
+          exit 1

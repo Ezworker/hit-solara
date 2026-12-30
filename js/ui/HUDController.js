@@ -219,9 +219,10 @@ export class HUDController extends StatusHud {
   }
 
   // A mission wants the player to call someone: the phone button pulses gold.
-  setCalling(on) {
+  // who: a contact, or 'call' for someone ringing in.
+  setCalling(on, who = 'lou') {
     document.getElementById('phone-toggle').classList.toggle('calling', on);
-    this.phone?.setCalling(on);
+    this.phone?.setCalling(on, who);
   }
 
   closeMore() {

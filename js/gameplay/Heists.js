@@ -1,4 +1,4 @@
-// Heist plans, the corkboard at the hideout, the vault door, and what a finished heist pays.
+// Heist plans, the corkboard at the hideout, vault doors, and what a finished heist pays.
 import * as THREE from 'three';
 import { makeBox } from '../core/Collision.js';
 import { HeistBoard } from '../ui/HeistBoard.js';
@@ -10,6 +10,7 @@ export class Heists {
     this.quiet = false; // True until the player steps away from a board they just closed.
     this.panel = new HeistBoard(document.getElementById('heist-board'), {
       onLaunch: (plan) => this.launch(plan),
+      onPick: (id) => this.show(id),
       onToggle: (open) => {
         input.clear();
         if (open) input.releaseMouse();
@@ -22,12 +23,16 @@ export class Heists {
     this.cork = assets.getModel('corkboard');
     this.cork.position.set(x, world.getGroundHeightAt(x, z) + y, z);
     this.cork.rotation.y = data.board.yaw;
-    const { vaultDoor: d } = data;
-    this.door = new THREE.Group();
-    this.door.add(assets.getModel('vault_door'));
-    this.door.position.set(d.x, world.getGroundHeightAt(d.x, d.z), d.z);
-    scene.add(this.cork, this.door);
-    this.setVault(false);
+    scene.add(this.cork);
+    this.doors = new Map();
+    for (const [id, d] of Object.entries(data.doors)) {
+      const door = new THREE.Group();
+      door.add(assets.getModel(d.model));
+      door.position.set(d.x, world.getGroundHeightAt(d.x, d.z), d.z);
+      scene.add(door);
+      this.doors.set(id, door);
+      this.setDoor(id, false);
+    }
   }
 
   // Where the board hangs, for the light column.
@@ -35,42 +40,55 @@ export class Heists {
 
   get unlocked() { return this.sandbox.unlocks.has('heistBoard'); }
 
-  // The heist the story is up to, or the latest one that can be played again.
-  get current() {
-    const { heists } = this.data;
+  // Heists the story has reached, oldest first. force lists them all.
+  open(force) {
     const { done } = this.engine.campaign;
-    return Object.keys(heists).find((id) => !done.includes(heists[id].mission)) ?? Object.keys(heists).pop();
+    const next = this.engine.nextId;
+    return Object.keys(this.data.heists).filter((id, i) => force || i === 0 || [next, ...done].includes(this.data.heists[id].mission));
   }
 
-  heistOf(mission) { return Object.values(this.data.heists).find((h) => h.mission === mission); }
+  // The id of the heist a mission belongs to, or undefined.
+  idOf(mission) { return Object.keys(this.data.heists).find((id) => this.data.heists[id].mission === mission); }
 
   // The last plan made, or the first options. Every value is checked, because it comes from the save.
   planFor(id) {
-    const { approaches, crew } = this.data.heists[id];
+    const { approaches, slots } = this.data.heists[id];
     const saved = this.engine.campaign.plans?.[id];
-    return {
-      approach: Object.hasOwn(approaches, saved?.approach ?? '') ? saved.approach : Object.keys(approaches)[0],
-      crew: Object.hasOwn(crew, saved?.crew ?? '') ? saved.crew : Object.keys(crew)[0],
-    };
+    const pick = (options, value) => (Object.hasOwn(options, value ?? '') ? value : Object.keys(options)[0]);
+    return { approach: pick(approaches, saved?.approach), crew: Object.fromEntries(slots.map((s) => [s.id, pick(s.crew, saved?.crew?.[s.id])])) };
   }
 
-  // Opens the board. Returns why not, or null.
-  openBoard(force = false) {
+  // Everyone hired for a plan: [{ slot, id, name, cut, ... }].
+  hands(id, { crew }) {
+    return this.data.heists[id].slots.map((s) => ({ ...s.crew[crew[s.id]], slot: s.id, id: crew[s.id] }));
+  }
+
+  // Opens the board. id: a heist to show, or the latest one. Returns why not, or null.
+  openBoard(force = false, id = this.open(force).pop()) {
     if (!this.unlocked && !force) return this.sandbox.unlocks.reason('heistBoard');
     if (this.engine.running) return 'Finish this job first';
     if (this.action.wanted.stars) return 'Lose the police first';
-    const id = this.current;
     this.hud.closeOverlays();
-    this.id = id;
-    this.panel.show(this.data.heists[id], this.planFor(id), (plan) => this.split(id, plan));
+    this.tabs = this.open(force);
+    this.show(id);
     return null;
   }
 
-  split(id, { approach, crew }) {
-    const heist = this.data.heists[id];
-    const gross = heist.gross[approach];
-    const cut = Math.round((gross * heist.crew[crew].cut) / 100);
-    return { gross, cut, net: gross - cut };
+  show(id) {
+    const { heists } = this.data;
+    this.id = id;
+    this.panel.show(heists[id], this.planFor(id), (plan) => this.split(id, plan), this.tabs.map((k) => ({ id: k, name: heists[k].name, on: k === id })));
+  }
+
+  // { gross, cuts: [[label, amount]], net }
+  split(id, plan) {
+    const gross = this.data.heists[id].gross[plan.approach];
+    const cuts = this.cuts(id, plan, gross);
+    return { gross, cuts, net: cuts.reduce((sum, [, n]) => sum - n, gross) };
+  }
+
+  cuts(id, plan, take) {
+    return this.hands(id, plan).map(({ name, cut }) => [`${name}'s cut (${cut}%)`, Math.round((take * cut) / 100)]);
   }
 
   launch(plan) {
@@ -79,56 +97,73 @@ export class Heists {
     engine.start(this.data.heists[id].mission);
   }
 
-  // A mission's stages for the chosen approach. "$crew" stands for the hired specialist, "$window" and
-  // "$vault" for their numbers.
+  // Mission data for the chosen crew. "$hacker", "$driver" and "$gunman" stand for who was hired ("$crew" is the
+  // first of them). "$window" and other quoted names stand for their numbers.
   resolve(value, mission) {
-    const heist = this.heistOf(mission);
-    if (!heist) return value;
-    const { crew } = this.planFor(Object.keys(this.data.heists).find((id) => this.data.heists[id] === heist));
-    const { window, vault } = heist.crew[crew];
-    return JSON.parse(JSON.stringify(value).replaceAll('"$window"', window).replaceAll('"$vault"', vault).replaceAll('$crew', crew));
+    const id = this.idOf(mission);
+    if (!id) return value;
+    const hands = this.hands(id, this.planFor(id));
+    let text = JSON.stringify(value);
+    for (const hand of hands) for (const [key, n] of Object.entries(hand)) if (typeof n === 'number') text = text.replaceAll(`"$${key}"`, n);
+    for (const hand of hands) text = text.replaceAll(`$${hand.slot}`, hand.id);
+    return JSON.parse(text.replaceAll('$crew', hands[0].id));
   }
 
-  // The specialist on the current plan.
-  hired(mission) {
-    const id = Object.keys(this.data.heists).find((k) => this.data.heists[k].mission === mission);
-    return id && this.data.heists[id].crew[this.planFor(id).crew];
+  // The hacker on the current plan, or undefined outside a heist.
+  hacker(mission) {
+    const id = this.idOf(mission);
+    return id && this.hands(id, this.planFor(id)).find((h) => h.slot === 'hacker');
   }
 
   approachOf(mission) {
-    const heist = this.heistOf(mission);
-    return heist && this.planFor(Object.keys(this.data.heists).find((id) => this.data.heists[id] === heist)).approach;
+    const id = this.idOf(mission);
+    return id && this.planFor(id).approach;
   }
 
-  // loot: { got, of, clean }, how many bags were taken. health: 0..1 for the getaway car.
+  // loot: { got, of, clean }, how many bags were taken. health: 0..1 for the getaway vehicle.
   // Returns { rows: [[label, amount]], net }.
   payout(mission, loot, health) {
-    const heist = this.heistOf(mission);
-    const id = Object.keys(this.data.heists).find((k) => this.data.heists[k] === heist);
-    const { approach, crew } = this.planFor(id);
-    const { name, cut } = heist.crew[crew];
-    const gross = heist.gross[approach];
+    const id = this.idOf(mission);
+    const heist = this.data.heists[id];
+    const plan = this.planFor(id);
+    const gross = heist.gross[plan.approach];
     const { got, of, clean } = loot ?? { got: 1, of: 1, clean: false };
     const left = Math.round(gross * (1 - got / of));
-    const fee = Math.round(((gross - left) * cut) / 100);
     const repairs = Math.round(((1 - health) * heist.damage) / 100) * 100;
     const bonus = clean && got === of ? heist.bonus : 0;
     const rows = [['Gross take', gross]];
     if (left) rows.push([`Left behind (${of - got} of ${of})`, -left]);
-    rows.push([`${name}'s cut (${cut}%)`, -fee]);
+    for (const [label, n] of this.cuts(id, plan, gross - left)) rows.push([label, -n]);
     if (repairs) rows.push(['Getaway damage', -repairs]);
     if (bonus) rows.push(['Clean sweep bonus', bonus]);
-    return { rows, net: gross - left - fee - repairs + bonus };
+    return { rows, net: rows.reduce((sum, [, n]) => sum + n, 0) };
   }
 
+  // Opens the running heist's vault, or shuts every door again.
   setVault(open) {
-    const { x, z, yaw, openYaw } = this.data.vaultDoor;
     this.vaultOpen = open;
-    this.door.rotation.y = open ? openYaw : yaw;
-    this.colliders.remove('vault');
-    // Hinged at one end, 2.4 m wide.
-    const mid = this.door.rotation.y;
-    this.colliders.add('vault', [makeBox(x + Math.cos(mid) * 1.2, z - Math.sin(mid) * 1.2, 1.2, 0.18, -1, 3, mid)]);
+    if (!open) {
+      for (const id of this.doors.keys()) this.setDoor(id, false);
+      return;
+    }
+    const id = this.idOf(this.engine.run?.id);
+    const door = id && this.data.heists[id].door?.[this.planFor(id).approach];
+    if (door) this.setDoor(door, true);
+  }
+
+  // A door with openYaw swings on its hinge. One without is a wall that gets blown away.
+  setDoor(id, open) {
+    const { x, z, yaw, openYaw, half } = this.data.doors[id];
+    const door = this.doors.get(id);
+    const owner = `door ${id}`;
+    const swings = openYaw !== undefined;
+    const at = open && swings ? openYaw : yaw;
+    door.visible = swings || !open;
+    door.rotation.y = at;
+    this.colliders.remove(owner);
+    if (!door.visible) return;
+    const mid = swings ? half : 0;
+    this.colliders.add(owner, [makeBox(x + Math.cos(at) * mid, z - Math.sin(at) * mid, half, 0.18, -1, 3, at)]);
   }
 
   // In game time, in free roam only.

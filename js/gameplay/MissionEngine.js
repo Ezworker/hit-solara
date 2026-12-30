@@ -1,6 +1,7 @@
 // Runs the story: start markers, stages, checkpoints, cutscenes, passing and failing.
 // All content lives in data/missions.json. Objective types live in Objectives.js.
 import { chime, hitMark } from '../core/Sfx.js';
+import { Finale } from '../ui/Finale.js';
 import { MissionHud } from '../ui/MissionHud.js';
 import { Beacons } from '../world/Beacons.js';
 import { ChaseVehicles } from './ChaseVehicles.js';
@@ -27,7 +28,7 @@ export class MissionEngine {
     this.cast = new MissionCast({ world, colliders, city, player, action, vehicles, roles: data.roles });
     this.chase = new ChaseVehicles({ vehicles, colliders, police: action.police, city, config: data.chasers });
     this.convoy = null; // A vehicle being followed.
-    this.cast.rivals = () => this.chase.active;
+    this.cast.rivals = () => (this.convoy?.prey ? [...this.chase.active, this.convoy.car] : this.chase.active);
     this.extras = new Map(); // Characters who only exist in the current cutscene.
     this.cutscene = new Cutscene({ camera, world, colliders, voice: action.voice, ui: this.ui, find: (id) => this.find(id), stage: (place) => this.placeAll(place) });
     this.fading = null;
@@ -45,6 +46,15 @@ export class MissionEngine {
     sandbox.story = this;
     hud.hints.watch = this.watchers();
     this.heists = new Heists(game, data.heists, this);
+    this.ringing = false; // The phone pulses with the call that starts the finale.
+    this.finale = new Finale(document.body, {
+      onPick: (id) => this.start(id),
+      onToggle: (open) => {
+        game.input.clear();
+        if (open) game.input.releaseMouse();
+        action.paused[open ? 'add' : 'delete']('finale');
+      },
+    });
   }
 
   get campaign() { return this.sandbox.campaign; }
@@ -56,11 +66,14 @@ export class MissionEngine {
   mission(id) { return this.data.missions[id]; }
   nameOf(id) { return this.sandbox.crew.members[id]?.short ?? this.data.roles[id]?.name ?? id; }
 
-  // Heists have one list of stages per approach.
-  stagesOf(id) {
-    const def = this.mission(id);
-    return this.heists.resolve(def.variants?.[this.heists.approachOf(id)] ?? def.stages, id);
+  // A mission with the chosen heist plan filled in. Heists have one list of stages per approach.
+  defOf(id) {
+    const { variants, ...def } = this.mission(id);
+    return this.heists.resolve({ ...def, stages: variants?.[this.heists.approachOf(id)] ?? def.stages }, id);
   }
+
+  // The endings the player has seen. The first one completes the campaign.
+  get endings() { return this.data.order.flatMap((id) => this.mission(id).choices ?? []).filter((id) => this.campaign.done.includes(id)); }
 
   // The body on screen for a character id, or the player's vehicle for 'car'.
   find(id) {
@@ -89,10 +102,11 @@ export class MissionEngine {
   // For the DEV menu: everything the earlier missions would have opened.
   jumpTo(id) {
     const { order } = this.data;
-    const before = order.slice(0, order.indexOf(id));
+    const before = order.slice(0, order.indexOf(this.mission(id).parent ?? id));
     this.sandbox.unlocks.grant(before.flatMap((k) => [...this.grants(k, 'start'), ...this.grants(k, 'pass')]));
     this.campaign.done = order.filter((k) => before.includes(k) || this.campaign.done.includes(k));
-    this.start(id);
+    if (this.mission(id).choices) this.answer();
+    else this.start(id);
   }
 
   // when: 'start' or 'pass'.
@@ -112,7 +126,7 @@ export class MissionEngine {
     action.wanted.reset();
     action.radio.reset();
     if (bag) this.unpack(bag);
-    const def = { ...this.mission(id), stages: this.stagesOf(id) };
+    const def = this.defOf(id);
     sandbox.unlocks.grant(this.grants(id, 'start'));
     while (!def.stages[from].checkpoint) from--;
     this.run = { id, def, index: from, checkpoint: from, stage: null, time: 0, officers: 0, loot: bag?.loot ?? null, bag: null };
@@ -128,6 +142,7 @@ export class MissionEngine {
     action.wanted.setHeatOverride(last('heat') ?? null);
     if (last('stars')) action.wanted.setStars(last('stars'), this.body.x, this.body.z);
     this.beginStage(from);
+    sandbox.showCharacter();
   }
 
   // Puts everyone and everything where a checkpoint wants them.
@@ -204,6 +219,7 @@ export class MissionEngine {
     this.loot.length = 0;
     this.heists.setVault(false);
     hud.setCalling(false);
+    this.ringing = false;
     action.toughness = 1;
     action.police.patience = 1;
     action.voice.clear();
@@ -319,7 +335,7 @@ export class MissionEngine {
     car.driver = null;
     car.name = def.name ?? car.spec.name;
     vehicles.setMods(car, car.mods.armor, car.mods.engine);
-    car.toughness *= def.carToughness ?? this.data.carToughness; // Story cars take a beating.
+    car.toughness *= def.toughness ?? this.run.def.carToughness ?? this.data.carToughness; // Story cars take a beating.
     this.cars.set(id, car);
     vehicles.stream(this.player.vehicle);
     return car;
@@ -402,9 +418,10 @@ export class MissionEngine {
     hud.closeOverlays();
     if (player.vehicle) Object.assign(player.vehicle.physics, { vx: 0, vz: 0, yawRate: 0 });
     this.placeAll(def.place);
-    for (const { model, x, z, yaw = 0 } of def.props ?? []) {
+    this.environment.setMood(def.mood);
+    for (const { model, x, y, z, yaw = 0 } of def.props ?? []) {
       const prop = this.assets.getModel(model);
-      prop.position.set(x, this.world.getGroundHeightAt(x, z), z);
+      prop.position.set(x, y ?? this.world.getGroundHeightAt(x, z), z);
       prop.rotation.y = yaw;
       this.scene.add(prop);
       this.extras.set(`prop ${this.extras.size}`, { prop });
@@ -419,6 +436,7 @@ export class MissionEngine {
     hud.root.classList.add('cinematic', 'cutscene');
     this.cutscene.play(def, () => {
       hud.root.classList.remove('cinematic', 'cutscene');
+      this.environment.setMood(null);
       hud.hideSubtitle();
       input.clear();
       input.locked = false;
@@ -535,28 +553,42 @@ export class MissionEngine {
     Object.assign(player, { frozen: false, stun: 0 });
     Object.assign(action.state, { health: action.state.config.max, safe: false });
     this.actions.arriveAt(def.start.x, def.start.z);
+    this.backToFriend();
     this.quiet = id;
     sandbox.save();
   }
 
   pass() {
     const { run: { id, def, loot }, action, campaign, sandbox } = this;
-    const pay = def.heist ? this.heists.payout(id, loot, (this.cars.get('ride')?.health ?? 100) / 100) : null;
+    const pay = def.heist ? this.heists.payout(id, loot, (this.cars.get(def.getaway?.[this.heists.approachOf(id)] ?? 'ride')?.health ?? 100) / 100) : null;
+    const first = !campaign.done.includes(id);
     this.settleCrew();
     this.cleanUp();
     action.wanted.clear();
-    action.state.cash += pay ? pay.net : def.reward;
-    if (!campaign.done.includes(id)) campaign.done.push(id);
-    sandbox.unlocks.grant(this.grants(id, 'pass'));
+    const loss = first ? Math.min(def.loss ?? 0, action.state.cash) : 0; // Money left behind, once.
+    action.state.cash += (pay ? pay.net : def.reward) - loss;
+    for (const done of def.parent ? [id, def.parent] : [id]) if (!campaign.done.includes(done)) campaign.done.push(done);
+    // A replay changes nobody's fate, but an ending always does.
+    if (first || def.parent) sandbox.unlocks.grant(this.grants(id, 'pass'));
+    if (def.loses && !this.endings.includes(def.keeps)) sandbox.unlocks.revoke(def.loses);
+    this.backToFriend();
     const next = this.nextId;
     this.quiet = next;
     chime();
-    this.ui.showPassed({
-      chapter: def.number, title: def.title, reward: pay ? pay.net : def.reward, rows: pay?.rows, perk: def.perk,
+    const card = {
+      chapter: def.number, title: def.title, reward: pay ? pay.net : def.reward, rows: pay?.rows, perk: loss ? `$${loss.toLocaleString('en-US')} left behind` : def.perk,
       next: next ? `Next: ${this.mission(next).title}. Follow the ★ on your map.` : this.data.ending,
-    });
+    };
+    if (def.parent) this.finale.roll(`${def.number}: ${def.title}`, this.data.credits, () => this.ui.showPassed(card));
+    else this.ui.showPassed(card);
     sandbox.economy.left = sandbox.economy.zones.find((z) => Math.hypot(z.x - this.body.x, z.z - this.body.z) < z.r + 1.4) ?? null;
     sandbox.save();
+  }
+
+  // Nobody stays in the shoes of someone who is locked or gone.
+  backToFriend() {
+    const { sandbox, player } = this;
+    if (!sandbox.unlocks.has(sandbox.crew.active)) sandbox.takeOver('mathew', player.x, player.z, player.yaw);
   }
 
   // Companions stay where the mission ended, so they are close by afterward.
@@ -640,10 +672,12 @@ export class MissionEngine {
   offer() {
     const id = this.nextId;
     const { action, player, sandbox, world } = this;
-    const at = id && this.mission(id).start;
+    const def = id && this.mission(id);
+    if (Boolean(def?.choices) !== this.ringing) this.ring(def);
+    const at = def?.start;
     this.beacons.set('start', at || (this.heists.unlocked ? this.heists.marker : null));
     this.heists.step();
-    if (!at || this.mission(id).heist || action.paused.size || action.ending || sandbox.crew.flight) return;
+    if (!at || def.heist || action.paused.size || action.ending || sandbox.crew.flight) return;
     const { body } = this;
     const d = Math.hypot(at.x - body.x, at.z - body.z);
     if (this.quiet && (this.quiet !== id || d > at.r + 2)) this.quiet = null;
@@ -659,7 +693,7 @@ export class MissionEngine {
 
   // Opening scenes that play only once are skipped the next time.
   firstStage(id) {
-    return this.stagesOf(id).findIndex((s) => s.type !== 'cutscene' || !this.campaign.seen.includes(s.scene));
+    return this.defOf(id).stages.findIndex((s) => s.type !== 'cutscene' || !this.campaign.seen.includes(s.scene));
   }
 
   // In real time. Returns where to stream the world while the camera is away from the player, or null.
@@ -694,7 +728,7 @@ export class MissionEngine {
     this.beacons.render(x, z, time, !this.cutscene.playing);
     const { pins } = this;
     const id = this.run ? null : this.nextId;
-    pins.start = id ? this.mission(id).start : null;
+    pins.start = (id && this.mission(id).start) || null;
     pins.goal = this.target;
     pins.foes.length = pins.friends.length = 0;
     for (const o of this.cast.enemies) if (!o.dead && !o.calm) pins.foes.push(o);
@@ -706,18 +740,51 @@ export class MissionEngine {
   routeToNext() {
     const id = this.nextId;
     if (!id) return null;
-    const { start } = this.mission(id);
-    this.gps(start);
-    return start.blurb;
+    const { start, blurb } = this.mission(id);
+    if (start) this.gps(start);
+    return start?.blurb ?? blurb;
   }
 
-  // For the phone: [{ id, chapter, number, title, state: 'done' | 'active' | 'next' | 'locked' }].
+  // The call that opens the finale.
+  ring(def) {
+    this.ringing = Boolean(def?.choices);
+    this.hud.setCalling(this.ringing, 'call');
+    if (!this.ringing) return;
+    chime();
+    this.actions.flash('Your burner phone is ringing');
+  }
+
+  // Picks up, and puts the three ways out on the table.
+  answer() {
+    const id = this.data.order.find((k) => this.mission(k).choices);
+    const { title, lead, choices, calls } = this.mission(id);
+    this.hud.closeOverlays();
+    if (!this.endings.length) for (const line of calls) this.action.voice.cue(line);
+    this.finale.show(title, lead, choices.map((k) => {
+      const { number, title: name, pitch, cost } = this.mission(k);
+      return { id: k, number, title: name, pitch, cost, done: this.campaign.done.includes(k) };
+    }));
+  }
+
+  // Plays a finished mission again, once the campaign is complete. Returns why not, or null.
+  replay(id) {
+    if (this.running) return 'Finish this job first.';
+    if (this.action.wanted.stars) return 'Lose the police first.';
+    const def = this.mission(id);
+    if (def.heist) return this.heists.openBoard(false, this.heists.idOf(id));
+    if (def.choices) this.answer();
+    else this.start(id);
+    return null;
+  }
+
+  // For the phone: [{ id, chapter, number, title, state: 'done' | 'active' | 'next' | 'locked', replay }].
   log() {
     const next = this.nextId;
-    return this.data.order.map((id) => {
+    const over = this.endings.length > 0;
+    return this.data.order.flatMap((id) => [id, ...(over ? this.mission(id).choices ?? [] : [])]).map((id) => {
       const { number, title, chapter } = this.mission(id);
-      const state = this.run?.id === id ? 'active' : this.campaign.done.includes(id) ? 'done' : id === next ? 'next' : 'locked';
-      return { id, chapter, number, title, state };
+      const state = this.run?.id === id ? 'active' : this.campaign.done.includes(id) ? 'done' : id === next ? 'next' : over ? 'open' : 'locked';
+      return { id, chapter, number, title, state, replay: over && !this.run };
     });
   }
 }

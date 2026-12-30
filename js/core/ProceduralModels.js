@@ -402,6 +402,33 @@ const MODELS = {
     },
   }),
 
+  // Hired hands. Drivers wear caps, gunmen wear vests.
+  nico: (m) => hero(m, {
+    jacket: '#7a2f2a', shirt: '#17181a', pants: '#23262c', shoes: '#c9ccd0', skin: '#c48f68', hair: '#17181a', width: 0.98,
+    extra(w) {
+      w.box(0, 0.36, 0, 0.45, 0.05, 0.27, '#e9ebed');
+      w.box(0, 0.745, 0.125, 0.19, 0.05, 0.02, '#14161a'); // Shades.
+    },
+  }),
+  junior: (m) => hero(m, {
+    jacket: '#3f7fae', shirt: '#f1ece2', pants: '#8a7a5c', shoes: '#a5312a', skin: '#dbb08e', hair: '#b5813f', width: 0.9,
+    extra(w) {
+      w.box(0, 0.86, 0, 0.23, 0.09, 0.25, '#e8b43a');
+      w.box(0, 0.86, -0.17, 0.18, 0.025, 0.11, '#e8b43a'); // Worn backwards.
+    },
+  }),
+  vega: (m) => hero(m, {
+    jacket: '#3a4038', shirt: '#23262b', pants: '#2b2e28', shoes: '#111214', skin: '#a87552', hair: '#17181a', width: 1.12,
+    extra(w) {
+      w.box(0, 0.18, 0, 0.51, 0.34, 0.32, '#22261f');
+      for (const x of [-0.14, 0, 0.14]) w.box(x, 0.2, 0.17, 0.1, 0.14, 0.05, '#4a5142');
+    },
+  }),
+  cobb: (m) => hero(m, {
+    jacket: '#8a6a3c', shirt: '#d9d2c2', pants: '#4a5a72', shoes: '#4a3424', skin: '#e0b596', hair: '#8a4a25', width: 1.04,
+    extra(w) { w.box(0, 0.18, 0, 0.47, 0.26, 0.29, '#5b6b52'); },
+  }),
+
   // A police officer for cutscenes. On the street, officers use the crowd's body.
   officer: (m) => hero(m, {
     jacket: '#2f4570', shirt: '#1c2333', pants: '#1c2333', shoes: '#111214', skin: '#c48f68', hair: '#2b241f', width: 1.06,
@@ -464,6 +491,43 @@ const MODELS = {
     w.box(1.2, 1.35, 0.24, 1.0, 0.14, 0.1, '#d8b04a');
     w.box(1.2, 0.92, 0.24, 0.14, 1.0, 0.1, '#d8b04a');
     w.box(1.2, 0.35, -0.18, 1.8, 2.2, 0.06, '#5b636b');
+  }),
+
+  // A section of the Reserve's rear wall, centered, 4 m wide.
+  breach_wall: (m) => part(m, 'breach_wall', (w) => {
+    w.box(0, 0, 0, 4, 3.2, 0.4, '#b3b7b8');
+    for (const y of [0.8, 1.6, 2.4]) w.box(0, y, 0, 4, 0.05, 0.42, '#8f9598');
+  }),
+
+  gold_stack: (m) => part(m, 'gold_stack', (w) => {
+    w.box(0, 0, 0, 1.2, 0.14, 0.9, '#6b4a35');
+    for (const [y, n] of [[0.14, 3], [0.28, 2], [0.42, 1]]) for (let k = 0; k < n; k++) w.box(0, y, (k - (n - 1) / 2) * 0.27, 0.95, 0.13, 0.23, k % 2 ? '#d9a92f' : '#f0c94a');
+  }),
+
+  cash_pallet: (m) => part(m, 'cash_pallet', (w) => {
+    w.box(0, 0, 0, 1.2, 0.14, 0.9, '#8a6844');
+    for (const x of [-0.28, 0.28]) for (const z of [-0.2, 0.2]) w.box(x, 0.14, z, 0.52, 0.44, 0.37, '#7fae7c');
+    for (const z of [-0.2, 0.2]) w.box(0, 0.32, z, 1.1, 0.08, 0.38, '#efeadb');
+  }),
+
+  cargo_crate: (m) => part(m, 'cargo_crate', (w) => {
+    w.box(0, 0, 0, 1.1, 0.8, 0.8, '#a57f52');
+    w.box(0, 0.34, 0, 1.13, 0.12, 0.83, '#b5312a');
+  }),
+
+  // A twin-engine island hopper, nose toward +Z.
+  plane: (m) => part(m, 'plane', (w) => {
+    w.box(0, 0, 0, 1.7, 1.8, 8.6, '#eef1f2', { taper: 0.8 });
+    w.box(0, 0.2, 4.9, 1.2, 1.2, 1.6, '#dfe4e6', { taper: 0.7 });
+    w.box(0, 1.1, 3.6, 1.45, 0.5, 1, GLASS);
+    w.box(0, 0.85, 0.2, 1.66, 0.3, 5, '#e0662c');
+    w.box(0, 1.6, 0.8, 14, 0.18, 1.7, '#dfe4e6');
+    for (const x of [-2.8, 2.8]) {
+      w.box(x, 1.05, 1.4, 0.7, 0.7, 2.2, '#e0662c');
+      w.box(x, 0.5, 2.56, 0.12, 1.8, 0.06, '#24262a');
+    }
+    w.box(0, 1.5, -4.2, 0.2, 2.2, 1.5, '#e0662c');
+    w.box(0, 1.6, -4.3, 4.6, 0.14, 1.1, '#dfe4e6');
   }),
 
   watch_tray: (m) => part(m, 'watch_tray', (w) => {

@@ -2,12 +2,17 @@
 import * as THREE from 'three';
 
 const SKY = '#a9d3e6';
+const MOODS = {
+  day: { sky: SKY, sun: '#fff0d2', light: 2.6, haze: '#dceeff', fill: 1.7, water: '#2f8fa3' },
+  sunset: { sky: '#f5b48a', sun: '#ffb070', light: 2.3, haze: '#e9d3ea', fill: 1.6, water: '#5f6f9c' },
+};
 const SUN = new THREE.Vector3(60, 85, 45);
 
 export function createEnvironment(scene, { waterLevel, seabed, bubble }) {
   scene.background = new THREE.Color(SKY);
   scene.fog = new THREE.Fog(SKY, 170, bubble.far - 10);
-  scene.add(new THREE.HemisphereLight('#dceeff', '#a39474', 1.7));
+  const fill = new THREE.HemisphereLight(MOODS.day.haze, '#a39474', MOODS.day.fill);
+  scene.add(fill);
 
   const sun = new THREE.DirectionalLight('#fff0d2', 2.6);
   sun.castShadow = true;
@@ -25,6 +30,17 @@ export function createEnvironment(scene, { waterLevel, seabed, bubble }) {
   scene.add(water, deep);
 
   return {
+    // mood: a name in MOODS, for cutscenes, or nothing for an ordinary day.
+    setMood(mood) {
+      const m = MOODS[mood ?? 'day'];
+      scene.background.set(m.sky);
+      scene.fog.color.set(m.sky);
+      sun.color.set(m.sun);
+      sun.intensity = m.light;
+      fill.color.set(m.haze);
+      fill.intensity = m.fill;
+      water.material.color.set(m.water);
+    },
     // Fog closes in just before the far radius, so chunks never pop in or out in view.
     setQuality({ far, shadows }) {
       scene.fog.near = far * 0.4;
