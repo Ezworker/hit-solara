@@ -1,5 +1,5 @@
 // Streams chunks around the player: tier 0 in the active bubble, tier 1 out to the
-// far radius, nothing beyond. At most one chunk is built per frame.
+// far radius, nothing beyond. Normally one chunk is built per frame.
 export class BubbleLoader {
   constructor(scene, builder, colliders, { active, far, hysteresis }, size) {
     Object.assign(this, { scene, builder, colliders, active, far, hysteresis, size });
@@ -30,10 +30,13 @@ export class BubbleLoader {
     return 2;
   }
 
-  update(x, z) {
+  // budget: most chunks to build this frame.
+  update(x, z, budget = 1) {
     if (Math.hypot(x - this.lastX, z - this.lastZ) > 4) this.plan(x, z);
-    const next = this.queue.shift();
-    if (next) this.setTier(next.ix, next.iz, next.tier);
+    for (let k = 0; k < budget && this.queue.length; k++) {
+      const next = this.queue.shift();
+      this.setTier(next.ix, next.iz, next.tier);
+    }
   }
 
   plan(x, z) {

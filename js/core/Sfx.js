@@ -144,6 +144,19 @@ export function shout(distance, pitch = 150) {
   });
 }
 
+// Till bell for purchases and pickups.
+export function chime() {
+  oneShot(0.2, 0.5, (now, out) => {
+    tone(now, out, { type: 'triangle', from: 1320, decay: 0.2 });
+    return tone(now, out, { type: 'triangle', from: 1760, decay: 0.36, delay: 0.08 });
+  });
+}
+
+// Air rushing past, for each jump of the sky camera.
+export function whoosh() {
+  oneShot(0.35, 0.5, (now, out) => noiseBurst(now, out, { type: 'bandpass', from: 380, to: 1900, decay: 0.42, q: 1.4 }));
+}
+
 // --- Continuous loops --------------------------------------------------------
 
 const LOOPS = {

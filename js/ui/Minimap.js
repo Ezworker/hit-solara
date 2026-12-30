@@ -1,4 +1,7 @@
-// Heading-up GPS minimap, plus the full map where a tap drops a waypoint.
+// Heading-up GPS minimap, plus the full map: pinch or scroll to zoom, drag to pan, tap to set a waypoint.
+import { ZONE_COLORS } from '../world/ZoneMarkers.js';
+import { iconShape } from './icons.js';
+
 const ORIGIN = { x: -750, z: -780 };
 const SIZE = { w: 1500, h: 1500 }; // One pixel per metre.
 const RATE = 1 / 14;
@@ -7,6 +10,11 @@ const GPS = '#c98bff';
 const ARRIVED = 16;
 
 const WATER = '#1d4258';
+const AREA = { x: -640, z: -660, w: 1280, h: 1240 }; // The part the full map shows.
+const ZOOM = [1, 4];
+const SLOP = 10; // Pixels a finger may wander and still count as a tap.
+const TAP_TIME = 500;
+const ZONE_ICONS = { safehouse: 'house', garage: 'garage', guns: 'pistol', store: 'cart' };
 
 function drawBase(world) {
   const canvas = document.createElement('canvas');
@@ -16,6 +24,12 @@ function drawBase(world) {
   g.fillStyle = WATER;
   g.fillRect(0, 0, SIZE.w, SIZE.h);
   g.translate(-ORIGIN.x, -ORIGIN.z);
+  paintWorld(g, world);
+  return canvas;
+}
+
+// Land, river and roads in map units. Stays sharp at any scale.
+function paintWorld(g, world) {
   const line = (points, close) => {
     g.beginPath();
     points.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z)));
@@ -46,7 +60,6 @@ function drawBase(world) {
       g.stroke();
     }
   }
-  return canvas;
 }
 
 export class Minimap {
@@ -62,9 +75,14 @@ export class Minimap {
     this.replan = 0;
     this.open = false;
     this.me = { x: 0, z: 0, yaw: 0 };
+    this.car = null; // Position of the character's own car, for a blip.
+    this.zoom = 1;
+    this.center = { x: AREA.x + AREA.w / 2, z: AREA.z + AREA.h / 2 };
+    this.fingers = new Map();
     frame.addEventListener('click', () => this.toggle());
-    overlay.querySelector('button').addEventListener('click', () => this.close());
-    this.full.addEventListener('pointerdown', (e) => this.tap(e));
+    overlay.querySelector('.close').addEventListener('click', () => this.close());
+    for (const b of overlay.querySelectorAll('[data-zoom]')) b.addEventListener('click', () => this.zoomButton(b.dataset.zoom));
+    this.bindGestures(this.full);
     window.addEventListener('resize', () => { if (this.open) this.drawFull(); });
   }
 
@@ -73,6 +91,7 @@ export class Minimap {
     else {
       this.open = true;
       this.overlay.hidden = false;
+      this.fingers.clear();
       this.drawFull();
       this.onToggle(true);
     }
@@ -154,9 +173,7 @@ export class Minimap {
       const dz = (z - scene.z) * scale;
       return [cx + dx * Math.cos(turn) - dz * Math.sin(turn), cy + dx * Math.sin(turn) + dz * Math.cos(turn)];
     };
-    for (const [list, letter, color] of [[this.world.data.respawns.hospital, 'H', '#e5534b'], [this.world.data.respawns.police, 'P', '#3f7fd6']]) {
-      for (const [x, z] of list) this.badge(g, ...project(x, z), letter, color, px * 0.055);
-    }
+    this.drawPlaces(g, (x, z) => project(x, z), px * 0.055);
     if (this.waypoint) {
       let [x, y] = project(this.waypoint.x, this.waypoint.z);
       const d = Math.hypot(x - px / 2, y - px / 2);
@@ -233,51 +250,185 @@ export class Minimap {
     g.restore();
   }
 
+  // Shops, garages, safehouses, hospitals, police and the parked car. project maps metres to pixels.
+  drawPlaces(g, project, r) {
+    const { zones } = this.world.data;
+    for (const zone of zones) {
+      const [x, y] = project(zone.x, zone.z);
+      this.badge(g, x, y, '', '#141c27', r * 1.05);
+      this.icon(g, x, y, ZONE_ICONS[zone.kind], r * 1.45, ZONE_COLORS[zone.kind]);
+    }
+    for (const l of this.world.landmarks) {
+      if (l.type === 'hospital') this.badge(g, ...project(l.x, l.z), 'H', '#e5534b', r);
+      else if (l.type === 'police_station') this.badge(g, ...project(l.x, l.z), 'P', '#3f7fd6', r);
+    }
+    if (this.car) {
+      const [x, y] = project(this.car.x, this.car.z);
+      this.badge(g, x, y, '', '#f2b90f', r);
+      this.icon(g, x, y, 'garage', r * 1.4, '#17181a');
+    }
+  }
+
+  icon(g, x, y, name, size, color) {
+    const { path, w, h } = iconShape(name);
+    const k = size / Math.max(w, h);
+    g.save();
+    g.translate(x - (w * k) / 2, y - (h * k) / 2);
+    g.scale(k, k);
+    g.fillStyle = color;
+    g.fill(path);
+    g.restore();
+  }
+
   // --- Full map --------------------------------------------------------------
 
-  drawFull() {
-    const { full, base } = this;
+  // CSS pixels per metre at the current zoom.
+  get scale() {
+    return Math.min(this.full.clientWidth / AREA.w, this.full.clientHeight / AREA.h) * this.zoom;
+  }
+
+  // Keeps the island filling the screen, or centred when it is smaller than the screen.
+  clampView() {
+    const { full, center, scale } = this;
+    const limit = (value, start, length, half) => (half * 2 >= length ? start + length / 2 : Math.max(start + half, Math.min(start + length - half, value)));
+    center.x = limit(center.x, AREA.x, AREA.w, full.clientWidth / 2 / scale);
+    center.z = limit(center.z, AREA.z, AREA.h, full.clientHeight / 2 / scale);
+  }
+
+  // Map position under a point on the screen.
+  toMap(px, py) {
+    const box = this.full.getBoundingClientRect();
+    return {
+      x: this.center.x + (px - box.left - box.width / 2) / this.scale,
+      z: this.center.z + (py - box.top - box.height / 2) / this.scale,
+    };
+  }
+
+  // Zooms so that whatever is under (px, py) stays there.
+  zoomAt(zoom, px, py) {
+    const before = this.toMap(px, py);
+    this.zoom = Math.max(ZOOM[0], Math.min(ZOOM[1], zoom));
+    const after = this.toMap(px, py);
+    this.center.x += before.x - after.x;
+    this.center.z += before.z - after.z;
+    this.moved();
+  }
+
+  pan(dx, dy) {
+    this.center.x -= dx / this.scale;
+    this.center.z -= dy / this.scale;
+    this.moved();
+  }
+
+  zoomButton(kind) {
+    const box = this.full.getBoundingClientRect();
+    if (kind === 'reset') {
+      this.zoom = 1;
+      this.moved();
+    } else this.zoomAt(this.zoom * (kind === 'in' ? 1.5 : 1 / 1.5), box.left + box.width / 2, box.top + box.height / 2);
+  }
+
+  // While moving, the ready-made picture is drawn. Once still, everything is redrawn sharp.
+  moved() {
+    this.clampView();
+    clearTimeout(this.settle);
+    this.settle = setTimeout(() => { if (this.open) this.drawFull(); }, 130);
+    if (this.pending) return;
+    this.pending = true;
+    requestAnimationFrame(() => {
+      this.pending = false;
+      if (this.open) this.drawFull(false);
+    });
+  }
+
+  bindGestures(el) {
+    const { fingers } = this;
+    let start = null;
+    let gesture = false; // True once this touch has become a pan or pinch.
+    const spread = () => {
+      const [a, b] = [...fingers.values()];
+      return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      el.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (fingers.size === 1) {
+        start = { x: e.clientX, y: e.clientY, at: performance.now() };
+        gesture = false;
+      } else gesture = true;
+    });
+    el.addEventListener('pointermove', (e) => {
+      const finger = fingers.get(e.pointerId);
+      if (!finger) return;
+      const dx = e.clientX - finger.x;
+      const dy = e.clientY - finger.y;
+      if (fingers.size === 1) {
+        if (!gesture && Math.hypot(e.clientX - start.x, e.clientY - start.y) < SLOP) return;
+        gesture = true;
+        Object.assign(finger, { x: e.clientX, y: e.clientY });
+        this.pan(dx, dy);
+        return;
+      }
+      if (fingers.size > 2) return;
+      const before = spread();
+      Object.assign(finger, { x: e.clientX, y: e.clientY });
+      const after = spread();
+      this.pan(after.x - before.x, after.y - before.y);
+      this.zoomAt(this.zoom * (after.d / before.d), after.x, after.y);
+    });
+    const end = (e) => {
+      if (!fingers.delete(e.pointerId)) return;
+      if (!fingers.size && !gesture && e.type === 'pointerup' && performance.now() - start.at < TAP_TIME) this.tap(e);
+    };
+    for (const type of ['pointerup', 'pointercancel']) el.addEventListener(type, end);
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      this.zoomAt(this.zoom * Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY);
+    }, { passive: false });
+  }
+
+  drawFull(sharp = true) {
+    const { full, base, center } = this;
+    this.clampView();
     const dpr = Math.min(2, window.devicePixelRatio);
-    const w = full.clientWidth * dpr;
-    const h = full.clientHeight * dpr;
-    full.width = w;
-    full.height = h;
-    // The island, without the empty rim of the base picture.
-    const area = { x: -640, z: -660, w: 1280, h: 1240 };
-    const scale = Math.min(w / area.w, h / area.h);
-    this.view = { scale: scale / dpr, left: (w - area.w * scale) / 2 / dpr, top: (h - area.h * scale) / 2 / dpr, area };
+    const w = Math.round(full.clientWidth * dpr);
+    const h = Math.round(full.clientHeight * dpr);
+    if (full.width !== w || full.height !== h) Object.assign(full, { width: w, height: h });
+    const scale = this.scale * dpr;
     const g = full.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = WATER;
     g.fillRect(0, 0, w, h);
-    const sheet = () => g.setTransform(scale, 0, 0, scale, (w - area.w * scale) / 2 - area.x * scale, (h - area.h * scale) / 2 - area.z * scale);
-    sheet();
-    g.drawImage(base, ORIGIN.x, ORIGIN.z);
-    this.drawRoute(g, 9);
-    const u = dpr / scale; // One CSS pixel in map units.
+    g.setTransform(scale, 0, 0, scale, w / 2 - center.x * scale, h / 2 - center.z * scale);
+    if (sharp) paintWorld(g, this.world);
+    else g.drawImage(base, ORIGIN.x, ORIGIN.z);
+    this.drawRoute(g, Math.max(5, 9 / this.zoom));
+
+    // Labels and icons keep their size on screen.
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const project = (x, z) => [((x - center.x) * scale + w / 2) / dpr, ((z - center.z) * scale + h / 2) / dpr];
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.font = `700 ${12 * u}px system-ui, sans-serif`;
-    g.lineWidth = 3.5 * u;
-    g.strokeStyle = 'rgba(8,12,18,0.85)';
-    g.fillStyle = '#fff';
+    g.font = '700 12px system-ui, sans-serif';
+    g.lineWidth = 3.5;
+    g.lineJoin = 'round';
     for (const d of this.world.districts) {
       const [x, z] = d.polygon.reduce((a, p) => [a[0] + p[0] / d.polygon.length, a[1] + p[1] / d.polygon.length], [0, 0]);
-      g.strokeText(d.name.toUpperCase(), x, z);
-      g.fillText(d.name.toUpperCase(), x, z);
+      const at = project(x, z);
+      g.strokeStyle = 'rgba(8,12,18,0.85)';
+      g.strokeText(d.name.toUpperCase(), ...at);
+      g.fillStyle = '#fff';
+      g.fillText(d.name.toUpperCase(), ...at);
     }
-    const { hospital, police } = this.world.data.respawns;
-    for (const [x, z] of hospital) this.badge(g, x, z, 'H', '#e5534b', 8 * u);
-    for (const [x, z] of police) this.badge(g, x, z, 'P', '#3f7fd6', 8 * u);
-    if (this.waypoint) this.badge(g, this.waypoint.x, this.waypoint.z, '', GPS, 8 * u);
-    this.arrow(g, this.me.x, this.me.z, Math.PI - this.me.yaw, 11 * u);
+    this.drawPlaces(g, project, 7 + this.zoom * 1.3);
+    if (this.waypoint) this.badge(g, ...project(this.waypoint.x, this.waypoint.z), '', GPS, 8);
+    this.arrow(g, ...project(this.me.x, this.me.z), Math.PI - this.me.yaw, 11);
   }
 
   tap(e) {
-    const box = this.full.getBoundingClientRect();
-    const { scale, left, top, area } = this.view;
-    const x = (e.clientX - box.left - left) / scale + area.x;
-    const z = (e.clientY - box.top - top) / scale + area.z;
-    const onPin = this.waypoint && Math.hypot(this.waypoint.x - x, this.waypoint.z - z) * scale < 24;
+    const { x, z } = this.toMap(e.clientX, e.clientY);
+    const onPin = this.waypoint && Math.hypot(this.waypoint.x - x, this.waypoint.z - z) * this.scale < 24;
     this.setWaypoint(onPin ? null : { x, z });
     this.drawFull();
   }

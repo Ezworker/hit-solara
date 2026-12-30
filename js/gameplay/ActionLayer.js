@@ -23,7 +23,8 @@ export class ActionLayer {
     this.state.onDeath = () => this.end('wasted');
     this.ending = null;
     this.wheelOpen = false;
-    this.mapOpen = false;
+    this.paused = new Set(); // Names of screens that stop time: 'map', 'shop', 'editor', 'switch'.
+    this.events = { jacked() {}, survived() {} }; // For free-roam statistics.
     this.throttle = new Map();
     this.target = { x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, vehicle: null, crouching: false, stunned: false, body: null };
     this.routes = new RouteFinder(city.graph);
@@ -36,7 +37,8 @@ export class ActionLayer {
     this.wanted = new WantedSystem(data.wanted, {
       stars: (now, before) => this.radio.stars(now, before),
       state: (now, before) => this.radio.state(now, before),
-      clear: () => {
+      clear: (stars) => {
+        if (!this.ending) this.events.survived(stars);
         this.police.standDown();
         if (!this.ending) this.radio.clear();
       },
@@ -86,7 +88,10 @@ export class ActionLayer {
       events: {
         hurtPlayer,
         bark,
-        enter: (v) => actions.enter(v),
+        enter: (v) => {
+          this.events.jacked();
+          actions.enter(v);
+        },
         crime: (type, x, z) => this.crime(type, x, z),
         pullOut: () => {
           actions.leave();
@@ -165,6 +170,7 @@ export class ActionLayer {
     const { driver } = vehicle;
     if (driver?.police) {
       this.police.lose(vehicle);
+      this.events.jacked();
       this.crime('carjack', vehicle.physics.x, vehicle.physics.z);
     } else if (driver) {
       this.jack.start(vehicle);
@@ -234,7 +240,7 @@ export class ActionLayer {
   get now() { return this.world.time; }
 
   get timeScale() {
-    if (this.mapOpen) return 0;
+    if (this.paused.size) return 0;
     if (this.ending) return 0.3;
     if (this.wheelOpen) return this.data.player.wheelTime;
     return this.focus.timeScale;
@@ -247,13 +253,14 @@ export class ActionLayer {
       this.ending.left -= dt;
       if (this.ending.left <= 0) this.finishEnding();
     }
+    if (this.paused.size) return; // Another screen has the controls.
     if (input.take('focus') && !this.ending) focus.toggle();
     if (input.take('ads')) combat.ads = !combat.ads && !player.vehicle && !this.ending;
     if (input.take('reload')) combat.reload();
     if (input.take('crouch') && !player.vehicle) player.crouching = !player.crouching;
     for (let i = 0; i < 8; i++) if (input.take(`slot${i + 1}`)) combat.selectSlot(this.data.weapons.slots[i].id);
     if (player.vehicle) combat.ads = false;
-    this.firing = input.firing && !this.ending && !this.wheelOpen && !this.mapOpen && !player.frozen;
+    this.firing = input.firing && !this.ending && !this.wheelOpen && !this.paused.size && !player.frozen;
     combat.aim(dt, look, this.firing);
     const b = player.vehicle?.physics ?? player;
     focus.update(dt, b.x, b.z);

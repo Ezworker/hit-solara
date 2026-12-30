@@ -16,12 +16,13 @@ export const STATUS_MARKUP = `
     <div class="bar focus" role="meter" aria-label="Focus"><i></i></div>
   </div>
   <div id="status">
-    <div class="line"><span id="cash"></span><span id="who" class="glass">[M]</span></div>
-    <div id="stars" aria-label="Wanted level">${'<span>★</span>'.repeat(STARS)}</div>
+    <div class="pill"><div class="line"><span id="cash"></span><button id="who" type="button" aria-label="Switch character"></button></div>
+      <div id="stars" aria-label="Wanted level">${'<span>★</span>'.repeat(STARS)}</div></div>
     <button id="weapon" class="glass" type="button" aria-label="Weapons"><span class="icon"></span><b></b></button>
   </div>
   <div id="banners">
     <div id="dispatch" role="status"><b></b> <span></span></div>
+    <div id="progress"><span></span><i><u></u></i></div>
     <div id="district" class="glass" role="status"></div>
     <div id="warning" class="glass" role="alert"></div>
   </div>
@@ -33,7 +34,7 @@ export class StatusHud {
     const $ = (id) => root.querySelector(`#${id}`);
     this.el = {
       health: root.querySelector('.health i'), armor: root.querySelector('.armor i'), focus: root.querySelector('.focus i'),
-      cash: $('cash'), stars: $('stars'), icon: $('weapon').children[0], ammo: $('weapon').children[1],
+      cash: $('cash'), who: $('who'), progress: $('progress'), stars: $('stars'), icon: $('weapon').children[0], ammo: $('weapon').children[1],
       dispatch: $('dispatch'), subtitle: $('subtitle'), district: $('district'), warning: $('warning'),
       ending: $('ending'), crosshair: $('crosshair'), lock: $('lock'), hurt: $('hurt'),
     };
@@ -53,7 +54,8 @@ export class StatusHud {
     const { el } = this;
     for (const key of ['health', 'armor', 'focus']) {
       this.set(key, Math.round(state[key]), (v) => {
-        el[key].style.transform = `scaleX(${v / 100})`;
+        const full = key === 'armor' ? state.maxArmor : 100;
+        el[key].style.transform = `scaleX(${v / full})`;
         el[key].parentElement.setAttribute('aria-valuenow', v);
         el[key].parentElement.classList.toggle('low', key === 'health' && v < 30);
       });
@@ -61,6 +63,21 @@ export class StatusHud {
     this.set('cash', state.cash, (v) => { el.cash.textContent = `$${v.toLocaleString('en-US')}`; });
     this.set('stars', wanted.stars, (n) => [...el.stars.children].forEach((s, i) => s.classList.toggle('on', i < n)));
     this.set('heat', wanted.state, (s) => { el.stars.dataset.state = s; });
+  }
+
+  // letters: ['M', 'E', 'R'], active: index of the current character.
+  setCharacter(letters, active) {
+    this.el.who.innerHTML = letters.map((l, i) => (i === active ? `<b>[${l}]</b>` : l)).join(' ');
+    this.shown.armor = null; // The bar's full length may differ.
+  }
+
+  // share: 0..1. text null hides the bar.
+  setProgress(text, share) {
+    this.set('progressText', text, (v) => {
+      if (v) this.el.progress.firstElementChild.textContent = v;
+      this.el.progress.classList.toggle('show', Boolean(v));
+    });
+    if (text) this.el.progress.querySelector('u').style.transform = `scaleX(${share.toFixed(3)})`;
   }
 
   setWeapon(icon, ammo, reloading) {

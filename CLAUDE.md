@@ -50,8 +50,16 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 - Police and hostile drivers are people in `PedestrianPool` with a `brain(person, dt)` function.
 - Sounds are synthesised in `js/core/Sfx.js`. Spoken lines go through `VoiceSystem.say(tag)`; add an `.mp3` by listing its line id in `data/audio.json`.
 
+## Sandbox systems
+- `js/gameplay/Sandbox.js` connects characters, shops, stick-ups, phone, statistics and saves. Like `ActionLayer`, it has `frame()` (real time) and `step()` (game time).
+- Characters, perks and start positions: `data/crew.json`. Prices and robbery tuning: `data/economy.json`. Weapon prices: `data/weapons.json`.
+- Shop, garage, safehouse and store locations: `zones` in `data/world.json`. Buildings facing another way use `turn` (quarter turns).
+- A screen that stops time adds its name to `ActionLayer.paused` and deletes it on close.
+- Saves go through `js/core/SaveGame.js`. When the shape changes, raise `SAVE_VERSION`, add a migration, and check every value read back.
+- New touch controls must be listed in `CONTROLS` in `js/ui/HUDEditor.js`, so players can move them.
+- Vehicles with an `owner` in `vehicleSpawns` are a character's own car: they persist, and their paint and upgrades are saved.
+
 ## Planned systems (build only in their phase)
-- Gun shops, mod garages, character switching, burner phone.
 - 3-chapter campaign: Prologue, 16 missions, 3 heists. Offline pre-generated Edge-TTS voices.
 
 ## Target folder tree

@@ -34,6 +34,7 @@ export class Witnesses {
   constructor({ scene, people, colliders, config, onReport }) {
     Object.assign(this, { people, colliders, config, onReport });
     this.calls = [];
+    this.slowness = 1; // Longer calls against a character who keeps a low profile.
     const material = new THREE.SpriteMaterial({ map: phoneTexture(), depthTest: false, fog: false });
     this.icons = Array.from({ length: ICONS }, () => {
       const s = new THREE.Sprite(material);
@@ -61,7 +62,7 @@ export class Witnesses {
       bestD = d;
       best = o;
     }
-    if (best) this.calls.push({ person: best, points, x, z, left: this.config.callTime, delay: 1 + Math.random() });
+    if (best) this.calls.push({ person: best, points, x, z, left: this.config.callTime * this.slowness, delay: 1 + Math.random() });
   }
 
   // player: { x, z }, threat: a drawn weapon or a moving car near the caller ends the call.

@@ -4,7 +4,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   Space: 'space', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyF: 'use', KeyG: 'reset',
-  KeyR: 'reload', KeyQ: 'wheel', KeyE: 'focus', Tab: 'focus', KeyC: 'crouch', KeyM: 'map',
+  KeyR: 'reload', KeyQ: 'wheel', KeyE: 'focus', Tab: 'crew', KeyV: 'crew', KeyP: 'phone', KeyC: 'crouch', KeyM: 'map',
   Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', Digit5: 'slot5', Digit6: 'slot6', Digit7: 'slot7', Digit8: 'slot8',
 };
 const DEAD_ZONE = 0.12;
@@ -143,12 +143,13 @@ export class InputManager {
   bindStick(el, knob, onChange, lockY = false) {
     const move = (e) => {
       const r = el.getBoundingClientRect();
-      const radius = r.width / 2 - knob.offsetWidth / 4;
+      const scale = r.width / el.offsetWidth; // The HUD editor can resize sticks.
+      const radius = r.width / 2 - (knob.offsetWidth * scale) / 4;
       let x = (e.clientX - r.left - r.width / 2) / radius;
       let y = lockY ? 0 : -(e.clientY - r.top - r.height / 2) / radius;
       const size = Math.hypot(x, y);
       if (size > 1) { x /= size; y /= size; }
-      knob.style.transform = `translate(${x * radius}px, ${-y * radius}px)`;
+      knob.style.transform = `translate(${(x * radius) / scale}px, ${(-y * radius) / scale}px)`;
       const live = Math.min(1, size) < DEAD_ZONE ? 0 : 1;
       onChange(x * live, y * live);
     };

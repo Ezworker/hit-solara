@@ -45,7 +45,7 @@ export class DamageSystem {
 
   hurt(v, amount, bumper = 'bumper_F') {
     if (v.wrecked) return;
-    v.health = Math.max(0, v.health - amount * (v.spec.armor ?? 1));
+    v.health = Math.max(0, v.health - amount * (v.spec.armor ?? 1) * v.toughness);
     const tier = 1 + this.config.tiers.filter((t) => v.health < t).length;
     if (tier <= v.tier) return;
     const p = v.physics;

@@ -11,6 +11,8 @@ export class VehicleManager {
     Object.assign(this, { scene, assets, world, bubble, colliders, specs });
     this.vehicles = [];
     this.free = new Map();
+    this.idleViews = new Map(); // "type|paint" -> views left over from resprays
+    this.tuning = null; // data/economy.json garage section, set by EconomySystem
     this.onBreak = null; // (collider, physics) => void
   }
 
@@ -20,6 +22,7 @@ export class VehicleManager {
     const vehicle = this.free.get(key)?.pop() ?? this.create(key, type, paint);
     Object.assign(vehicle, { def, driver: null, active: true });
     this.repair(vehicle);
+    this.setMods(vehicle, 0, 0);
     vehicle.physics.place(x, z, yaw, y);
     this.vehicles.push(vehicle);
     return vehicle;
@@ -31,6 +34,34 @@ export class VehicleManager {
     const physics = new Physics(spec, 0, 0, 0, this.world);
     physics.onBreak = (box, p) => this.onBreak?.(box, p);
     return { key, spec, name: spec.name, isBoat: spec.kind === 'boat', physics, view: new VehicleView(this.scene, this.assets, type, paint) };
+  }
+
+  // Garage upgrades, level 0 to 3.
+  setMods(vehicle, armor, engine) {
+    vehicle.mods = { armor, engine };
+    const { physics } = vehicle;
+    vehicle.toughness = this.tuning?.armor.scale[armor] ?? 1;
+    physics.tuneAccel = this.tuning?.engine.accel[engine] ?? 1;
+    physics.tuneTop = this.tuning?.engine.top[engine] ?? 1;
+  }
+
+  // Swaps the model for one in another colour.
+  repaint(vehicle, paint) {
+    const { type } = vehicle.view;
+    const key = `${type}|${paint ?? ''}`;
+    if (key === vehicle.key) return;
+    vehicle.view.hide();
+    if (!this.idleViews.has(vehicle.key)) this.idleViews.set(vehicle.key, []);
+    this.idleViews.get(vehicle.key).push(vehicle.view);
+    vehicle.view = this.idleViews.get(key)?.pop() ?? new VehicleView(this.scene, this.assets, type, paint);
+    vehicle.key = key;
+    vehicle.view.reset();
+    if (vehicle.tier > 1) vehicle.view.setTier(vehicle.tier, vehicle.lost);
+  }
+
+  // A crew member's own car.
+  personal(owner) {
+    return this.vehicles.find((v) => v.def?.owner === owner);
   }
 
   release(vehicle) {
@@ -77,7 +108,7 @@ export class VehicleManager {
     }
     for (const def of this.world.vehicleSpawns) {
       if (this.vehicles.some((v) => v.def === def)) continue;
-      if (def.keep || this.bubble.isActive(def.x, def.z)) this.acquire(def.type, undefined, def.x, def.z, def.yaw, def);
+      if (def.keep || this.bubble.isActive(def.x, def.z)) this.acquire(def.type, def.paint, def.x, def.z, def.yaw, def);
     }
   }
 

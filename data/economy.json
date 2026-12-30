@@ -1,0 +1,15 @@
+{
+  "garage": {
+    "repair": 250, "respray": 850,
+    "armor": { "prices": [1200, 2500, 4500], "scale": [1, 0.75, 0.55, 0.4] },
+    "engine": { "prices": [1500, 3000, 5000], "accel": [1, 1.1, 1.2, 1.32], "top": [1, 1.06, 1.12, 1.2] },
+    "paints": [
+      { "name": "Yellow", "color": "#f2b90f" }, { "name": "Matte Black", "color": "#1d1f22" }, { "name": "Midnight Blue", "color": "#1e2f5c" },
+      { "name": "Crimson Red", "color": "#a51f2b" }, { "name": "Coral Teal", "color": "#35b3ab" }, { "name": "Pearl White", "color": "#eceae3" }
+    ],
+    "maxStars": 5
+  },
+  "guns": { "ammo": 150, "armor": 500 },
+  "store": { "time": 3, "cash": [400, 850], "bundles": 4, "alarm": 3, "points": [40, 110], "restock": 150, "range": 9 },
+  "delivery": 200
+}

@@ -1,4 +1,4 @@
-// Mathew on foot: walking, sprinting, jumping, swimming, and getting in and out of cars.
+// The playable character on foot: walking, sprinting, jumping, swimming, and getting in and out of cars.
 import { circleVsBox } from '../core/Collision.js';
 
 const RADIUS = 0.35;
@@ -22,14 +22,8 @@ const turnTo = (from, to, t) => from + Math.atan2(Math.sin(to - from), Math.cos(
 export class PlayerController {
   constructor(scene, assets, world, colliders, vehicles) {
     Object.assign(this, { world, colliders, vehicles });
-    this.model = assets.getModel('mathew');
-    this.model.rotation.order = 'YXZ';
-    scene.add(this.model);
-    this.bones = {};
-    for (const name of ['hips', 'torso', 'arm_L', 'arm_R', 'forearm_L', 'forearm_R', 'leg_L', 'leg_R', 'shin_L', 'shin_R']) {
-      this.bones[name] = this.model.getObjectByName(name);
-    }
-    this.hipHeight = this.bones.hips?.position.y ?? 0;
+    Object.assign(this, { scene, assets });
+    this.setCharacter('mathew');
     this.vehicle = null;
     this.crouching = false;
     this.frozen = false; // Held in place by a car-jack or an arrest.
@@ -42,6 +36,20 @@ export class PlayerController {
     this.phase = 0;
     this.prev = {};
     this.place(0, 0, 0);
+  }
+
+  // Changes who is on screen. sprint: speed multiplier.
+  setCharacter(name, sprint = 1) {
+    if (this.model) this.scene.remove(this.model);
+    this.model = this.assets.getModel(name);
+    this.model.rotation.order = 'YXZ';
+    this.scene.add(this.model);
+    this.bones = {};
+    for (const bone of ['hips', 'torso', 'arm_L', 'arm_R', 'forearm_L', 'forearm_R', 'leg_L', 'leg_R', 'shin_L', 'shin_R']) {
+      this.bones[bone] = this.model.getObjectByName(bone);
+    }
+    this.hipHeight = this.bones.hips?.position.y ?? 0;
+    this.sprintScale = sprint;
   }
 
   place(x, z, yaw, y = this.world.getGroundHeightAt(x, z)) {
@@ -70,7 +78,7 @@ export class PlayerController {
     const aiming = this.aimYaw !== null && !this.swimming;
     if (sprint && !aiming) this.crouching = false;
     const run = sprint && !aiming;
-    const ground = aiming ? AIM_WALK : this.crouching ? CROUCH : run ? SPRINT : WALK;
+    const ground = aiming ? AIM_WALK : this.crouching ? CROUCH : run ? SPRINT * this.sprintScale : WALK;
     const top = (this.swimming ? (sprint ? SWIM_FAST : SWIM) : ground) * this.haste;
     const scale = run && tilt > 0.1 ? top / tilt : top;
     const response = Math.min(1, (this.swimming ? 4 : this.grounded ? 12 : 3) * this.haste * dt);

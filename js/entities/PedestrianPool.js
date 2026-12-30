@@ -434,7 +434,8 @@ export class PedestrianPool {
       for (const [part, side, y, x] of LIMBS) {
         let angle = part === 'arm' ? swing * side * 0.9 : -swing * side;
         if (part === 'arm' && !down) {
-          if (o.aim) angle = -1.5;
+          if (o.handsUp) angle = -2.85;
+          else if (o.aim) angle = -1.5;
           else if (o.state === 'call' && side < 0) angle = -2.5;
           else if (o.punch > 0) angle = side < 0 ? -1.6 : -0.6;
         }

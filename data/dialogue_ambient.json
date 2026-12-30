@@ -33,6 +33,7 @@
     {"id": "cop_shoot_2", "tag": "cop_shoot", "channel": "street", "speaker": "Officer", "text": "Drop the weapon!"},
     {"id": "jack_panic_1", "tag": "jack_panic", "channel": "street", "speaker": "Driver", "text": "Hey! That's my car!"},
     {"id": "jack_panic_2", "tag": "jack_panic", "channel": "street", "speaker": "Driver", "text": "Take it! Just take it!"},
-    {"id": "jack_angry_1", "tag": "jack_angry", "channel": "street", "speaker": "Driver", "text": "Get back here! You're dead, pal!"}
+    {"id": "jack_angry_1", "tag": "jack_angry", "channel": "street", "speaker": "Driver", "text": "Get back here! You're dead, pal!"},
+    {"id": "robbery_1", "tag": "robbery", "channel": "police_radio", "speaker": "Dispatch", "text": "Silent alarm at a convenience store. Armed robbery."}
   ]
 }

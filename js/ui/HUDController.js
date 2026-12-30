@@ -1,5 +1,8 @@
 // Builds the touch HUD, binds its controls, and swaps it between on-foot and driving layouts.
 import { ICONS } from './icons.js';
+import { CrewWheel } from './CrewWheel.js';
+import { HUDEditor } from './HUDEditor.js';
+import { ShopPanel } from './ShopPanel.js';
 import { STATUS_MARKUP, StatusHud } from './StatusHud.js';
 import { WeaponWheel } from './WeaponWheel.js';
 
@@ -35,7 +38,15 @@ const MARKUP = `
   </div>
   ${pad('focus', 'eye', 'Focus')}
   <div id="wheel-root" hidden></div>
-  <div id="full-map" hidden><canvas></canvas><button class="glass" type="button">CLOSE</button><p>Tap to set a waypoint. Tap the pin to clear it.</p></div>
+  <div id="crew-root" hidden></div>
+  <div id="full-map" hidden><canvas></canvas><button class="glass close" type="button">CLOSE</button>
+    <div class="zoom"><button class="glass" type="button" data-zoom="in" aria-label="Zoom in">+</button><button class="glass" type="button" data-zoom="out" aria-label="Zoom out">−</button><button class="glass" type="button" data-zoom="reset">Reset</button></div>
+    <div class="legend"><p>Tap: set or clear waypoint. Pinch or scroll: zoom. Drag: pan.</p>
+      <span class="safehouse">${ICONS.house}Safehouse</span><span class="garage">${ICONS.garage}Garage</span><span class="guns">${ICONS.pistol}Gun shop</span><span class="store">${ICONS.cart}Store</span></div></div>
+  <div id="shop" class="glass" hidden></div>
+  <div id="phone" hidden></div>
+  <div id="hud-editor" hidden></div>
+  <button id="phone-toggle" class="glass menu-toggle" type="button" aria-label="Burner phone">${ICONS.mobile}</button>
   <button id="more-toggle" class="glass menu-toggle" type="button" aria-expanded="false" aria-label="Menu">≡</button>
   <div id="more" hidden>
     <button id="fs-toggle" class="glass menu-toggle" type="button" aria-label="Fullscreen" aria-pressed="false">FS</button>
@@ -49,6 +60,7 @@ const MARKUP = `
     <div id="qualities" class="row"></div>
     <strong>Subtitles and banners</strong>
     <div class="row"><button type="button" data-banner="bottom">Bottom</button><button type="button" data-banner="top">Top</button></div>
+    <button id="btn-customize" type="button">Customize HUD</button>
   </section>
   <section id="dev-panel" class="glass menu" aria-label="Dev tools" hidden>
     <strong>Teleport</strong>
@@ -80,7 +92,7 @@ function save(key, value) {
 
 export class HUDController extends StatusHud {
   // devActions: { label: handler } for the DEV menu.
-  constructor(root, input, { districts, graphics, slots, devActions, onTeleport, onQuality, onMessage }) {
+  constructor(root, input, { districts, graphics, slots, crew, devActions, onTeleport, onQuality, onMessage }) {
     root.innerHTML = MARKUP;
     super(root);
     this.root = root;
@@ -104,12 +116,22 @@ export class HUDController extends StatusHud {
     this.wheel = new WeaponWheel($('wheel-root'), slots, { onPick: (slot) => this.onPick?.(slot), onToggle: (open) => this.onWheel(open) });
     this.wheel.bindHold($('btn-wheel'));
     this.wheel.bindHold($('weapon'));
+    this.crewWheel = new CrewWheel($('crew-root'), crew, { onPick: (id) => this.onCrew?.(id), onToggle: (open) => this.onWheel(open) });
+    this.crewWheel.bindHold($('who'));
+    this.shop = new ShopPanel($('shop'));
+    this.editor = new HUDEditor(this, $('hud-editor'), { onOpen: () => this.onEditor(true), onClose: () => this.onEditor(false), onMessage });
+    this.onEditor = () => {}; // Set by Sandbox.js, as are phone, onCrew and crewWheel.contents.
+    $('btn-customize').addEventListener('click', () => { this.closeMore(); this.editor.open(); });
+    $('phone-toggle').addEventListener('click', () => this.phone.toggle());
 
     $('more-toggle').addEventListener('click', () => {
-      const open = $('more').hidden;
-      $('more').hidden = !open;
-      $('more-toggle').setAttribute('aria-expanded', String(open));
-      if (!open) this.closeMenus();
+      if (!$('more').hidden) {
+        this.closeMore();
+        return;
+      }
+      $('more').hidden = false;
+      $('more-toggle').setAttribute('aria-expanded', 'true');
+      root.classList.add('menu-open'); // Toasts step aside while the menu is out.
     });
     this.menus = [];
     this.bindMenu($('set-toggle'), $('set-panel'));
@@ -179,6 +201,13 @@ export class HUDController extends StatusHud {
     });
   }
 
+  closeMore() {
+    document.getElementById('more').hidden = true;
+    document.getElementById('more-toggle').setAttribute('aria-expanded', 'false');
+    this.root.classList.remove('menu-open');
+    this.closeMenus();
+  }
+
   closeMenus() {
     for (const { toggle, panel } of this.menus) {
       panel.hidden = true;
@@ -187,8 +216,10 @@ export class HUDController extends StatusHud {
   }
 
   closeOverlays() {
-    this.closeMenus();
+    this.closeMore();
     this.wheel.close();
+    this.crewWheel.close();
+    this.phone?.close();
     this.minimap?.close();
   }
 
@@ -196,7 +227,9 @@ export class HUDController extends StatusHud {
   setDriving(vehicle) {
     this.input.clear();
     this.wheel.close();
+    this.crewWheel.close();
     this.root.dataset.mode = vehicle ? 'drive' : 'foot';
+    this.editor.apply(this.root.dataset.mode);
     this.root.dataset.kind = vehicle?.isBoat ? 'boat' : 'car';
     this.perSecond = vehicle?.isBoat ? 1.944 : 2.237;
     this.el.unit.textContent = vehicle?.isBoat ? 'KTS' : 'MPH';

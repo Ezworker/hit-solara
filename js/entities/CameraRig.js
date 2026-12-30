@@ -7,6 +7,9 @@ const BOAT = { distance: 10, height: 1.7, pitch: 0.24 };
 const AIM = { distance: 2.7, height: 1.6, pitch: 0.1 };
 const SHOULDER = 0.62; // Sideways offset while aiming, so the crosshair clears the player's head.
 const RECENTER_DELAY = 1.1;
+const CROWDED = { from: 2.2, to: 0.9, side: 0.5, lift: 0.12 }; // How the view shifts when a wall is right behind.
+const MIN_ARM = 2.1; // The camera backs this far into a solid building if it must.
+const SOLID = 1.6; // Half-thickness that counts as a solid building rather than a thin wall.
 const GAP = 0.35; // Space kept between the camera and whatever blocks it.
 const nearby = [];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -25,6 +28,8 @@ export class CameraRig {
     this.shake = 0;
     this.punch = 0;
     this.side = 0;
+    this.squeeze = 0; // 0 in the open, 1 with a wall at the player's back.
+    this.lean = 1; // Which shoulder to look over when squeezed.
     this.baseFov = camera.fov;
     this.fov = camera.fov;
   }
@@ -65,13 +70,16 @@ export class CameraRig {
       this.pitch += (mode.pitch - this.pitch) * (1 - Math.exp(-2 * dt));
     }
 
+    if (!drive) this.updateSqueeze(dt, target);
+    else this.squeeze = 0;
+    const side = this.side + this.squeeze * CROWDED.side * this.lean * (aim ? 0.2 : 1);
     const cp = Math.cos(this.pitch);
     const dx = -Math.sin(this.yaw) * cp * this.distance;
     const dy = Math.sin(this.pitch) * this.distance;
     const dz = -Math.cos(this.yaw) * cp * this.distance;
-    const ox = target.x - Math.cos(this.yaw) * this.side;
-    const oy = target.y + this.height;
-    const oz = target.z + Math.sin(this.yaw) * this.side;
+    const ox = target.x - Math.cos(this.yaw) * side;
+    const oy = target.y + this.height + this.squeeze * CROWDED.lift;
+    const oz = target.z + Math.sin(this.yaw) * side;
 
     const clear = Math.max(0.12, this.springArm(ox, oy, oz, dx, dy, dz));
     // Snap in when blocked, ease back out.
@@ -97,10 +105,33 @@ export class CameraRig {
     }
   }
 
+  // With a wall at the player's back the camera also moves over one shoulder, so the view ahead stays
+  // open. Measured on the plain arm, so it cannot feed back on itself.
+  updateSqueeze(dt, target) {
+    const cp = Math.cos(this.pitch);
+    const dx = -Math.sin(this.yaw) * cp;
+    const dz = -Math.cos(this.yaw) * cp;
+    const y = target.y + this.height;
+    const reach = CROWDED.from + GAP;
+    const { colliders } = this;
+    const room = (x, z, rx, rz, length) => colliders.raycast(x, y, z, rx * length, 0, rz * length) * length;
+    const back = room(target.x, target.z, dx, dz, reach) - GAP;
+    const want = clamp((CROWDED.from - back) / (CROWDED.from - CROWDED.to), 0, 1);
+    if (want > 0 && this.squeeze < 0.05) { // Pick the freer shoulder once, on the way in.
+      const rx = -Math.cos(this.yaw);
+      const rz = Math.sin(this.yaw);
+      this.lean = room(target.x, target.z, rx, rz, 1.4) >= room(target.x, target.z, -rx, -rz, 1.4) - 0.2 ? 1 : -1;
+    }
+    this.squeeze += (want - this.squeeze) * (1 - Math.exp(-9 * dt));
+  }
+
   // Fraction of the arm that is free. Walls block at once (this.hard). Foliage only eases it in.
+  // Buildings are drawn one-sided, so from just inside one the camera still sees out. That keeps the
+  // player in frame when he stands right against it. Thin walls would show their far side, so they always block.
   springArm(ox, oy, oz, dx, dy, dz) {
     const { world, colliders, distance } = this;
     let wall = 1;
+    let building = 1;
     let leaves = 1;
     colliders.query(ox + dx / 2, oz + dz / 2, distance / 2 + 1, nearby);
     for (const b of nearby) {
@@ -110,6 +141,7 @@ export class CameraRig {
       const t = segmentVsBox(ox, oy, oz, dx, dy, dz, b);
       if (t <= 0) continue; // Already inside it, e.g. standing under a tree.
       if (b.soft && b.hw < 3) leaves = Math.min(leaves, t);
+      else if (Math.min(b.hw, b.hd) >= SOLID) building = Math.min(building, t);
       else wall = Math.min(wall, t);
     }
     // Bridge decks and overpasses are not boxes, so sample them along the arm.
@@ -122,7 +154,7 @@ export class CameraRig {
       }
     }
     const trim = (t) => (t < 1 ? Math.max(0.12, t - GAP / distance) : 1);
-    this.hard = trim(wall);
+    this.hard = Math.min(trim(wall), Math.max(trim(building), Math.min(1, MIN_ARM / distance)));
     return Math.min(this.hard, trim(leaves));
   }
 }

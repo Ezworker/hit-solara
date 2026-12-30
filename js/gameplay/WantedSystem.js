@@ -1,7 +1,7 @@
 // Crime points, stars, and the pursuit -> search -> clear loop. Knows nothing about police units:
 // the caller reports each step whether anyone can see the player.
 export class WantedSystem {
-  // events: { stars(now, before), state(now, before), clear() }
+  // events: { stars(now, before), state(now, before), clear(stars) }
   constructor(config, events) {
     Object.assign(this, { config, events });
     this.override = {};
@@ -90,8 +90,8 @@ export class WantedSystem {
   }
 
   clear() {
-    const had = this.state !== 'clear';
+    const { state, stars } = this;
     this.reset();
-    if (had) this.events.clear();
+    if (state !== 'clear') this.events.clear(stars);
   }
 }

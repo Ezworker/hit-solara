@@ -25,4 +25,28 @@ export const ICONS = {
   sniper: gun('M2 13h12l4-4h4V4h18v4h-6v2h28v3H36v3h-6v5h-5v-5h-5l-3 5h-5l1-5-9 3z'),
   grenade: path('M10 2h6l3 4-1.5 1L15 4.5V7a7.5 7.5 0 1 1-6 0V4L7 5V3l3-1z'),
   c4: path('M2 9h20v10H2V9zm5-4h10v3H7V5zm1 7v4h2v-4H8zm6 0v4h2v-4h-2z'),
+  house: path('M12 3 2.5 11H5v9h5.5v-6h3v6H19v-9h2.5z'),
+  garage: path('M4.5 10 6.5 5h11l2 5 1.5 1.5V18h-2v2h-3v-2H8v2H5v-2H3v-6.5zM7 10h10l-1.2-3H8.2zM6.5 12.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm11 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z'),
+  cart: path('M2 4h3l1 3h15l-2.5 8H8L5 6H2zm6.5 13a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6zm8 0a1.8 1.8 0 1 1 0 3.6 1.8 1.8 0 0 1 0-3.6z'),
+  wrenchTool: path('M21 6.5a5.5 5.5 0 0 1-7.4 5.2L6 19.3a2.2 2.2 0 0 1-3.2-3.2l7.7-7.6A5.5 5.5 0 0 1 17.5 2L14.5 5l.6 3.9 3.9.6L21.5 6.5z'),
+  spray: path('M8 9h7v12H8zM9.5 5h4v3h-4zM5 3h2v2H5zM2 5h2v2H2zM5 7h2v2H5zM2 1h2v2H2z'),
+  shield: path('M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z'),
+  engine: path('M7 5h7v2h-2.5v2H15l2 2h2V9h3v9h-3v-2h-2l-2 3H8l-2-3H4v2H2v-7h2v2h2V9h2.5V7H7z'),
+  ammo: path('M4 9c0-3 1-5 2-6 1 1 2 3 2 6v11H4zm6 0c0-3 1-5 2-6 1 1 2 3 2 6v11h-4zm6 0c0-3 1-5 2-6 1 1 2 3 2 6v11h-4z'),
+  save: path('M4 3h13l4 4v14H4zm3 2v5h9V5zm1.5 9v5h8v-5z'),
+  bed: path('M2 5h2v8h8V8h7a3 3 0 0 1 3 3v8h-2v-3H4v3H2zm6 2a2.2 2.2 0 1 1 0 4.5A2.2 2.2 0 0 1 8 7z'),
+  crew: path('M12 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM5 6a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zm14 0a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM12 11.5c3.5 0 6 2 6 5V20H6v-3.5c0-3 2.5-5 6-5zM4.5 12.5C4 14 4 15 4 19H1v-3c0-2 1.5-3.5 3.5-3.5zm15 0c2 0 3.5 1.5 3.5 3.5v3h-3c0-4 0-5-.5-6.5z'),
+  mobile: path('M7 2h10a1.5 1.5 0 0 1 1.5 1.5v17A1.5 1.5 0 0 1 17 22H7a1.5 1.5 0 0 1-1.5-1.5v-17A1.5 1.5 0 0 1 7 2zm.5 3v12h9V5zm4.5 13.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4z'),
+  layout: path('M3 4h18v16H3zm2 2v4h4V6zm10 0v4h4V6zM5 14v4h6v-4zm10-1a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z'),
+  log: path('M5 2h11l4 4v16H5zm3 7v2h9V9zm0 4v2h9v-2zm0 4v2h6v-2z'),
 };
+
+// The same shapes for canvas drawing: { path, w, h }.
+const shapes = new Map();
+export function iconShape(name) {
+  if (!shapes.has(name)) {
+    const [, w, h, d] = ICONS[name].match(/viewBox="0 0 (\d+) (\d+)".* d="([^"]+)"/);
+    shapes.set(name, { path: new Path2D(d), w: Number(w), h: Number(h) });
+  }
+  return shapes.get(name);
+}

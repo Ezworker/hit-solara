@@ -33,6 +33,8 @@ export class VehiclePhysics {
     this.hit = { speed: 0, scrape: 0, front: false, rear: false, x: 0, z: 0, from: null }; // Hardest contact since last read.
     this.pull = 0; // Steering drift from damage.
     this.power = 1;
+    this.tuneAccel = 1; // Garage upgrades.
+    this.tuneTop = 1;
     this.flat = false; // Tyres popped by a spike strip.
     this.agility = 1; // Raised in Focus Mode, so steering stays quick while time is slow.
     this.onBreak = null; // Called with (collider, this) when a breakable prop snaps.
@@ -168,7 +170,7 @@ export class VehiclePhysics {
 
       if (input.throttle > 0) {
         if (forward < -0.5) forward += spec.brake * input.throttle * dt;
-        else forward += spec.accel * this.power * input.throttle * ground.power * Math.max(0, 1 - (forward / spec.topSpeed) ** 2) * dt;
+        else forward += spec.accel * this.power * this.tuneAccel * input.throttle * ground.power * Math.max(0, 1 - (forward / (spec.topSpeed * this.tuneTop)) ** 2) * dt;
       }
       if (input.brake > 0) {
         if (forward > 0.5) forward = Math.max(0, forward - spec.brake * input.brake * Math.max(0.6, ground.grip) * dt);

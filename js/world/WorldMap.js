@@ -158,7 +158,8 @@ export class WorldMap {
 
   inReserve(x, z, pad) {
     return this.landmarks.some((l) =>
-      Math.abs(x - l.x) < l.reserve[0] + pad && Math.abs(z - l.z) < l.reserve[1] + pad);
+      Math.abs(x - l.x) < l.reserve[0] + pad && Math.abs(z - l.z) < l.reserve[1] + pad)
+      || this.data.clearings.some(([cx, cz, hw, hd]) => Math.abs(x - cx) < hw + pad && Math.abs(z - cz) < hd + pad);
   }
 
   // True when a rectangle sits on flat dry land, clear of roads, landmarks and parked cars.

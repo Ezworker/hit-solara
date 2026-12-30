@@ -121,30 +121,65 @@ function armoured({ body, trim, length, width, base, roof, nose, stripe, bar }) 
   };
 }
 
+// Articulated playable character. look: colours, plus optional width scale and extra(w) torso details.
+function hero(m, { jacket, shirt, pants, shoes, skin, hair, width = 1, extra }) {
+  const limb = (name, x, y, upper, lower, joint, size, [top, low, end, endHeight, endShift, endDepth]) => {
+    const bottom = pivot(joint, 0, -upper, 0, part(m, `${joint}_mesh`, (w) => {
+      w.box(0, -lower, 0, size * 0.86, lower, size * 0.9, low);
+      w.box(0, -lower - endHeight, endShift, size, endHeight + 0.02, endDepth, end);
+    }));
+    const above = part(m, `${name}_mesh`, (w) => w.box(0, -upper, 0, size, upper, size * 1.05, top));
+    return pivot(name, x, y, 0, above, bottom);
+  };
+  const leg = [pants, pants, shoes, 0.08, 0.05, 0.28];
+  const arm = [jacket, jacket, skin, 0.1, 0, 0.1];
+  const torso = part(m, 'torso_mesh', (w) => {
+    w.box(0, 0, 0, 0.36 * width, 0.14, 0.22, pants);
+    w.box(0, 0.12, 0, 0.42 * width, 0.46, 0.25, jacket, { taper: 1.12 });
+    w.box(0, 0.14, 0.127, 0.12, 0.4, 0.02, shirt);
+    w.box(0, 0.58, 0, 0.13, 0.08, 0.13, skin);
+    w.box(0, 0.65, 0.01, 0.2, 0.24, 0.22, skin);
+    w.box(0, 0.82, -0.01, 0.22, 0.1, 0.24, hair);
+    w.box(0, 0.7, -0.105, 0.21, 0.16, 0.05, hair);
+    extra?.(w);
+  });
+  const shoulder = 0.29 * width;
+  const torsoPivot = pivot('torso', 0, 0, 0, torso,
+    limb('arm_L', shoulder, 0.56, 0.28, 0.26, 'forearm_L', 0.12, arm),
+    limb('arm_R', -shoulder, 0.56, 0.28, 0.26, 'forearm_R', 0.12, arm));
+  const root = new THREE.Group();
+  root.add(pivot('hips', 0, 0.9, 0, torsoPivot,
+    limb('leg_L', 0.1, 0.02, 0.42, 0.42, 'shin_L', 0.16, leg),
+    limb('leg_R', -0.1, 0.02, 0.42, 0.42, 'shin_R', 0.16, leg)));
+  return root;
+}
+
+const isDark = (hex) => [1, 3, 5].every((i) => parseInt(hex.slice(i, i + 2), 16) < 60);
+
 const MODELS = {
-  muscle_car: (m, specs, { damaged }) => {
-    const yellow = '#f2b90f';
+  muscle_car: (m, specs, { paint = '#f2b90f', damaged }) => {
     const black = '#17181a';
+    const stripe = isDark(paint) ? '#c9ccd0' : black;
     return car(m, specs.muscle_car, '#c9ccd0', damaged, {
       shell(w) {
         w.box(0, 0.26, 0, 1.9, 0.3, 4.7, black, { bottom: true });
-        w.box(0, 0.42, 0, 1.96, 0.42, 4.72, yellow, { taper: 0.95, taperZ: 0.985 });
+        w.box(0, 0.42, 0, 1.96, 0.42, 4.72, paint, { taper: 0.95, taperZ: 0.985 });
         w.box(0, 0.8, 1.32, 1.5, 0.05, 1.7, '#26282b');
-        w.box(0, 0.8, -1.72, 1.86, 0.16, 1.15, yellow, { taper: 0.92 });
+        w.box(0, 0.8, -1.72, 1.86, 0.16, 1.15, paint, { taper: 0.92 });
         w.box(0, 0.84, -0.42, 1.68, 0.46, 2.05, GLASS, { taper: 0.8, taperZ: 0.6 });
-        w.box(0, 1.29, -0.42, 1.36, 0.06, 1.26, yellow);
+        w.box(0, 1.29, -0.42, 1.36, 0.06, 1.26, paint);
         for (const x of [-0.3, 0.3]) {
-          w.box(x, 1.345, -0.42, 0.3, 0.015, 1.24, black);
-          w.box(x, 0.955, -1.72, 0.3, 0.015, 1.04, black);
+          w.box(x, 1.345, -0.42, 0.3, 0.015, 1.24, stripe);
+          w.box(x, 0.955, -1.72, 0.3, 0.015, 1.04, stripe);
         }
-        for (const x of [-0.98, 0.98]) w.box(x, 0.5, 0, 0.02, 0.1, 3.9, black);
+        for (const x of [-0.98, 0.98]) w.box(x, 0.5, 0, 0.02, 0.1, 3.9, stripe);
         w.box(0, 0.98, -2.16, 1.7, 0.08, 0.34, black);
         w.box(0, 0.5, 2.36, 1.5, 0.24, 0.06, black);
         lights(w, 0.54, 2.39, -2.36, 0.66);
       },
       hood(w) {
-        w.box(0, 0.8, 1.32, 1.84, 0.1, 1.95, yellow, { taper: 0.94 });
-        for (const x of [-0.3, 0.3]) w.box(x, 0.895, 1.32, 0.3, 0.015, 1.8, black);
+        w.box(0, 0.8, 1.32, 1.84, 0.1, 1.95, paint, { taper: 0.94 });
+        for (const x of [-0.3, 0.3]) w.box(x, 0.895, 1.32, 0.3, 0.015, 1.8, stripe);
         w.box(0, 0.88, 1.15, 0.62, 0.13, 0.8, black, { taper: 0.8 });
       },
       bumper_F: chrome(2.4, 0.3, 1.9),
@@ -154,6 +189,26 @@ const MODELS = {
       dents: flankMarks(0.985, 0.42, '#3a352b', [[0.2, 0.26, 1.1, 0.02], [-1.5, 0.2, 0.9, 0.08], [1.6, 0.3, 0.8, 0]]),
     }, [0.8, 0.38]);
   },
+
+  coupe: (m, specs, { paint = '#7d2f4a', damaged }) => car(m, specs.coupe, '#d5d8dc', damaged, {
+    shell(w) {
+      w.box(0, 0.24, 0, 1.8, 0.26, 4.3, '#17181a', { bottom: true });
+      w.box(0, 0.36, 0, 1.86, 0.42, 4.36, paint, { taper: 0.93, taperZ: 0.97 });
+      w.box(0, 0.78, -1.6, 1.7, 0.1, 1, paint, { taper: 0.92 });
+      w.box(0, 0.78, 1.45, 1.36, 0.03, 1.2, '#26282b');
+      w.box(0, 0.78, -0.38, 1.6, 0.44, 2.2, GLASS, { taper: 0.78, taperZ: 0.5 });
+      w.box(0, 1.21, -0.38, 1.26, 0.05, 1.12, paint);
+      w.box(0, 0.98, -2, 1.5, 0.05, 0.26, '#17181a');
+      for (const x of [-0.6, 0.6]) w.box(x, 0.88, -2, 0.06, 0.12, 0.14, '#17181a');
+      lights(w, 0.54, 2.14, -2.14, 0.64);
+    },
+    hood: (w) => w.box(0, 0.77, 1.42, 1.7, 0.08, 1.36, paint, { taper: 0.92 }),
+    bumper_F: chrome(2.18, 0.28, 1.74),
+    bumper_R: chrome(-2.18, 0.28, 1.74),
+    lamp_L: lampLeft(0.54, 2.14, 0.64),
+    scuffs: flankMarks(0.93, 0.46, '#4a3a40', [[0.8, 0.1, 1.2, 0.05], [-0.7, 0.07, 0.8, 0.16]]),
+    dents: flankMarks(0.935, 0.38, '#2b2427', [[0.1, 0.22, 1, 0.02], [-1.4, 0.18, 0.8, 0.06], [1.4, 0.26, 0.7, 0]]),
+  }, [0.78, 0.78]),
 
   sedan: (m, specs, { paint = '#7e98a8', damaged }) => car(m, specs.sedan, '#a9adb2', damaged, {
     shell(w) {
@@ -219,38 +274,26 @@ const MODELS = {
     for (const x of [-0.86, 0.86]) w.box(x, 0.4, 0.2, 0.05, 0.36, 0.86, '#5d7f96');
   })),
 
-  mathew: (m) => {
-    const denim = '#4a6f9c';
-    const pants = '#23262d';
-    const skin = '#c48f68';
-    const limb = (name, x, y, upper, lower, joint, width, colors) => {
-      const low = pivot(joint, 0, -upper, 0, part(m, `${joint}_mesh`, (w) => {
-        w.box(0, -lower, 0, width * 0.86, lower, width * 0.9, colors[1]);
-        w.box(0, -lower - colors[3], colors[4], width, colors[3] + 0.02, colors[5], colors[2]);
-      }));
-      const up = part(m, `${name}_mesh`, (w) => w.box(0, -upper, 0, width, upper, width * 1.05, colors[0]));
-      return pivot(name, x, y, 0, up, low);
-    };
-    const leg = [pants, pants, '#5a4030', 0.08, 0.05, 0.28];
-    const arm = [denim, denim, skin, 0.1, 0, 0.1];
-    const torso = part(m, 'torso_mesh', (w) => {
-      w.box(0, 0, 0, 0.36, 0.14, 0.22, pants);
-      w.box(0, 0.12, 0, 0.42, 0.46, 0.25, denim, { taper: 1.12 });
-      w.box(0, 0.14, 0.127, 0.12, 0.4, 0.02, '#e6e2d8');
-      w.box(0, 0.58, 0, 0.13, 0.08, 0.13, skin);
-      w.box(0, 0.65, 0.01, 0.2, 0.24, 0.22, skin);
-      w.box(0, 0.82, -0.01, 0.22, 0.1, 0.24, '#3a2a1e');
-      w.box(0, 0.7, -0.105, 0.21, 0.16, 0.05, '#3a2a1e');
-    });
-    const torsoPivot = pivot('torso', 0, 0, 0, torso,
-      limb('arm_L', 0.29, 0.56, 0.28, 0.26, 'forearm_L', 0.12, arm),
-      limb('arm_R', -0.29, 0.56, 0.28, 0.26, 'forearm_R', 0.12, arm));
-    const root = new THREE.Group();
-    root.add(pivot('hips', 0, 0.9, 0, torsoPivot,
-      limb('leg_L', 0.1, 0.02, 0.42, 0.42, 'shin_L', 0.16, leg),
-      limb('leg_R', -0.1, 0.02, 0.42, 0.42, 'shin_R', 0.16, leg)));
-    return root;
-  },
+  mathew: (m) => hero(m, {
+    jacket: '#4a6f9c', shirt: '#e6e2d8', pants: '#33373d', shoes: '#5a4030', skin: '#c48f68', hair: '#3a2a1e',
+  }),
+
+  ellie: (m) => hero(m, {
+    jacket: '#5b6742', shirt: '#2b2d30', pants: '#23262b', shoes: '#1f2124', skin: '#d9a883', hair: '#6b4427', width: 0.9,
+    extra(w) {
+      w.box(0, 0.72, -0.17, 0.08, 0.1, 0.1, '#6b4427'); // Ponytail.
+      w.box(0, 0.42, -0.23, 0.09, 0.34, 0.09, '#6b4427', { taper: 1.3 });
+      w.box(0, 0.2, -0.16, 0.26, 0.32, 0.1, '#444d33'); // Small backpack.
+    },
+  }),
+
+  ray: (m) => hero(m, {
+    jacket: '#26385c', shirt: '#8b8f96', pants: '#a58a5e', shoes: '#4a3424', skin: '#7a4f35', hair: '#a7a9ab', width: 1.1,
+    extra(w) {
+      w.box(0, 0.64, 0.1, 0.19, 0.1, 0.07, '#a7a9ab'); // Beard.
+      for (const y of [0.24, 0.4]) w.box(0, y, 0, 0.47, 0.035, 0.29, '#3f5887'); // Flannel bands.
+    },
+  }),
 
   tree: (m) => part(m, 'tree', (w) => {
     w.box(0, -0.3, 0, 0.5, 2.6, 0.5, '#5e4632', { taper: 0.7 });
@@ -391,6 +434,11 @@ const MODELS = {
     // Hinge at the origin, door reaching back along -Z.
     w.box(0, 0, -0.55, 0.08, 0.44, 1.1, '#3b3e43', { bottom: true });
     w.box(0, 0.44, -0.55, 0.05, 0.4, 0.9, GLASS);
+  }),
+
+  cash: (m) => part(m, 'cash', (w) => {
+    w.box(0, 0, 0, 0.34, 0.1, 0.17, '#5f9e62', { bottom: true });
+    w.box(0, 0.1, 0, 0.09, 0.012, 0.175, '#f0ead2');
   }),
 
   spike_strip: (m) => part(m, 'spike_strip', (w) => {

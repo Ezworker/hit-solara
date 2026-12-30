@@ -1,0 +1,24 @@
+{
+  "start": "mathew",
+  "order": ["mathew", "ellie", "ray"],
+  "members": {
+    "mathew": {
+      "name": "Mathew Turner", "short": "Mathew", "letter": "M", "role": "Driver", "model": "mathew",
+      "x": 461, "z": 164, "yaw": 1.2, "armor": 50, "maxArmor": 100,
+      "perk": "+15% Focus while driving", "focusDriving": 1.15,
+      "status": ["Keeping the engine warm at the motel.", "Counting miles on Highway 101."]
+    },
+    "ellie": {
+      "name": "Ellie Monroe", "short": "Ellie", "letter": "E", "role": "Infiltrator", "model": "ellie",
+      "x": 350.5, "z": -122.6, "yaw": 1.57, "armor": 40, "maxArmor": 100,
+      "perk": "Faster sprint, slower witness calls", "sprint": 1.14, "witness": 1.5,
+      "status": ["Watching the Strip. Too many cameras.", "Casing a jewellery counter. Talk later."]
+    },
+    "ray": {
+      "name": "Ray Mercer", "short": "Ray", "letter": "R", "role": "Heist Pro", "model": "ray",
+      "x": -141.5, "z": 412, "yaw": 3, "armor": 70, "maxArmor": 120,
+      "perk": "+20 max armor",
+      "status": ["On the boat. The fish are quieter than people.", "Sketching a floor plan on a napkin."]
+    }
+  }
+}

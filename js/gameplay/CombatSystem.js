@@ -52,6 +52,14 @@ export class CombatSystem {
     for (const [id, ammo] of this.owned) Object.assign(ammo, { mag: this.spec(id).mag ?? 0, reserve: this.spec(id).max ?? 0 });
   }
 
+  // New hands: weapon models are made again for the current character.
+  rearm() {
+    for (const model of this.held.values()) model.removeFromParent();
+    this.held.clear();
+    this.target = null;
+    this.ads = false;
+  }
+
   dropSpareAmmo() {
     for (const ammo of this.owned.values()) ammo.reserve = 0;
   }
@@ -151,7 +159,7 @@ export class CombatSystem {
     for (const person of this.people.people) {
       const hostile = this.events.isHostile(person);
       if (hostile) consider('person', person, cone, 0);
-      else if (ads || w.kind === 'melee') consider('person', person, w.kind === 'melee' ? 0.7 : civilianCone, 1.2);
+      else if (ads || w.kind === 'melee') consider('person', person, w.kind === 'melee' ? 0.7 : person.easyAim ? cone : civilianCone, 1.2);
     }
     if (w.kind !== 'melee') {
       for (const c of this.events.choppers()) consider('chopper', c, cone * 0.8, 0.5);
