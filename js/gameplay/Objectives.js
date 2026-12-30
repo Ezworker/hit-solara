@@ -110,6 +110,36 @@ export const OBJECTIVES = {
     skip(e) { e.store.openAt = e.world.time + 150; },
   },
 
+  // { to: contact in the burner phone }
+  phone_call: {
+    begin(e) {
+      e.goal(null);
+      e.run.called = false;
+    },
+    step(e) {
+      if (!e.run.called) return false;
+      e.sandbox.phone.close();
+      return true;
+    },
+    skip() {},
+  },
+
+  // { zone }. Done when the player has looked around and left again.
+  visit_shop: {
+    begin(e, s) {
+      const zone = e.sandbox.economy.zones.find((z) => z.id === s.zone);
+      e.goal(zone);
+      e.gps(zone);
+      e.run.visited = false;
+    },
+    step(e, s) {
+      const { open } = e.sandbox.economy;
+      if (open?.id === s.zone) e.run.visited = true;
+      return e.run.visited && !open;
+    },
+    skip(e) { e.sandbox.economy.close(); },
+  },
+
   // { groups, waves: [[group], ...], overlap, police: officers to take down }
   kill_enemies: {
     begin(e, s) { waves.begin(e, s); },
@@ -151,11 +181,13 @@ export const OBJECTIVES = {
     },
   },
 
-  // Lose the police: the stage's heat sets the level and how long the search lasts.
+  // Lose the police: the stage's heat sets the level and how long the search lasts. The longer it takes, the
+  // worse the police see, so nobody is stuck in a chase for good.
   escape_wanted: {
     begin(e) { e.goal(null); },
     step(e, s) {
       const { wanted } = e.action;
+      wanted.override.sight = Math.max(0.12, 1 - e.run.time / 60);
       if (wanted.state === 'search') e.setText(`${s.searchText ?? 'Stay out of sight'} (${Math.max(0, Math.ceil(wanted.timer))}s)`);
       else e.setText(s.text);
       return !wanted.stars && e.run.time > 0.5;

@@ -23,8 +23,8 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story, audio, crewData, economy, missions] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'audio', 'crew', 'economy', 'missions'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story, audio, crewData, economy, missions, unlocks] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'audio', 'crew', 'economy', 'missions', 'unlocks'].map(loadJson));
 
 // Story lines name their speaker by id, so voice files can be generated per character.
 const lines = [...dialogue.lines, ...story.lines.map((line) => ({ ...line, who: line.speaker, speaker: story.speakers[line.speaker].name }))];
@@ -83,8 +83,14 @@ const hud = new HUDController(document.getElementById('hud'), input, {
   },
   devMissions: {
     'Play Intro + Prologue': () => engine.start('prologue'),
-    ...Object.fromEntries(missions.order.slice(1).map((id, i) => [`Mission ${i + 1}`, () => engine.start(id)])),
+    ...Object.fromEntries(missions.order.slice(1).map((id, i) => [`Mission ${i + 1}`, () => engine.jumpTo(id)])),
     'Skip Objective': () => engine.skip(),
+    'Unlock All (Sandbox)': () => {
+      sandbox.unlocks.grantAll();
+      action.combat.unlockAll();
+      sandbox.save();
+      flash('Everyone and everything is unlocked');
+    },
   },
 });
 action = new ActionLayer(
@@ -215,7 +221,7 @@ function flash(text) {
 
 sandbox = new Sandbox(
   { scene, assets, world, colliders, city, player, vehicles, rig, camera, bubble, action, hud, input, minimap },
-  { crew: crewData, economy, weapons },
+  { crew: crewData, economy, weapons, unlocks },
   { leave: leaveVehicle, settle: arrive, flash });
 arrive(player.yaw);
 engine = new MissionEngine(
@@ -338,6 +344,7 @@ renderer.setAnimationLoop((now) => {
   for (const k of ['x', 'y', 'z']) target[k] = b.prev[k] + (b[k] - b.prev[k]) * alpha;
   const { combat } = action;
   if (!engine.cutscene.playing && !sandbox.moveCamera(dt)) rig.update(dt, look, target, driveView(player.vehicle), combat.ads ? { zoom: combat.spec(combat.active).zoom ?? 0 } : null, player.crouching);
+  sandbox.crew.blend(dt);
   city.setView(camera, rig.yaw);
   city.render(alpha, dt * action.timeScale, camera, canvas.height);
   action.render(alpha, dt * action.timeScale);

@@ -4,6 +4,7 @@ const CHATTER = 11; // Seconds between routine location and vehicle calls.
 export class PoliceRadio {
   constructor(voice) {
     this.voice = voice;
+    this.enabled = true; // False until the crew has a scanner. Then nothing is heard or shown.
     this.reset();
   }
 
@@ -14,29 +15,29 @@ export class PoliceRadio {
   }
 
   stars(now, before) {
-    if (now > before) this.voice.say(`star_${now}`, true);
+    if (now > before) this.say(`star_${now}`);
   }
 
   state(now, before) {
-    if (now === 'search' && before === 'pursuit') this.voice.say('search');
-    else if (now === 'pursuit' && before === 'search' && this.chased) this.voice.say('found');
+    if (now === 'search' && before === 'pursuit') this.say('search', false);
+    else if (now === 'pursuit' && before === 'search' && this.chased) this.say('found', false);
     this.chased = now !== 'clear';
   }
 
   clear() {
     this.voice.clear(true);
-    this.voice.say('clear');
+    this.say('clear', false);
     this.chased = false;
     this.reset();
   }
 
-  say(tag) {
-    this.voice.say(tag, true);
+  say(tag, urgent = true) {
+    if (this.enabled) this.voice.say(tag, urgent);
   }
 
   // Routine calls during a chase: where the player is, and in what.
   step(dt, wanted, district, vehicle) {
-    if (wanted.state !== 'pursuit') return;
+    if (wanted.state !== 'pursuit' || !this.enabled) return;
     this.idle -= dt;
     if (this.idle > 0) return;
     if (district && district !== this.district) {

@@ -7,6 +7,7 @@ const STARS = 6;
 export const STATUS_MARKUP = `
   <div id="focus-tint"></div>
   <div id="hurt"></div>
+  <div id="swap"></div>
   <div id="crosshair" hidden>${ICONS.aim}</div>
   <div id="lock" hidden><i></i></div>
   <button id="minimap" type="button" aria-label="Open map"><canvas></canvas></button>
@@ -37,7 +38,7 @@ export class StatusHud {
       health: root.querySelector('.health i'), armor: root.querySelector('.armor i'), focus: root.querySelector('.focus i'),
       cash: $('cash'), who: $('who'), progress: $('progress'), stars: $('stars'), icon: $('weapon').children[0], ammo: $('weapon').children[1],
       dispatch: $('dispatch'), subtitle: $('subtitle'), district: $('district'), warning: $('warning'), objective: $('objective'),
-      ending: $('ending'), crosshair: $('crosshair'), lock: $('lock'), hurt: $('hurt'),
+      ending: $('ending'), crosshair: $('crosshair'), lock: $('lock'), hurt: $('hurt'), swap: $('swap'),
     };
     this.tint = $('focus-tint');
     this.shown = {};
@@ -66,9 +67,9 @@ export class StatusHud {
     this.set('heat', wanted.state, (s) => { el.stars.dataset.state = s; });
   }
 
-  // letters: ['M', 'E', 'R'], active: index of the current character.
-  setCharacter(letters, active) {
-    this.el.who.innerHTML = letters.map((l, i) => (i === active ? `<b>[${l}]</b>` : l)).join(' ');
+  // crew: [{ letter, active, locked }].
+  setCharacter(crew) {
+    this.el.who.innerHTML = crew.map(({ letter, active, locked }) => (active ? `<b>[${letter}]</b>` : locked ? `<s>${letter}${ICONS.lock}</s>` : letter)).join(' ');
     this.shown.armor = null; // The bar's full length may differ.
   }
 
@@ -77,6 +78,7 @@ export class StatusHud {
     this.set('objective', text, (v) => {
       if (v) this.el.objective.textContent = v;
       this.el.objective.classList.toggle('show', Boolean(v));
+      this.el.objective.closest('#hud').classList.toggle('on-mission', Boolean(v)); // District names stay away.
     });
   }
 
@@ -125,8 +127,24 @@ export class StatusHud {
     this.flashOn('subtitle', seconds);
   }
 
+  // Gone at once, without the usual fade, so old lines never show over a new scene.
   hideSubtitle() {
-    this.el.subtitle.classList.remove('show');
+    for (const name of ['subtitle', 'dispatch']) {
+      const el = this.el[name];
+      clearTimeout(this.timers[name]);
+      el.style.transition = 'none';
+      el.classList.remove('show');
+      for (const part of el.children) part.textContent = '';
+      void el.offsetWidth;
+      el.style.transition = '';
+    }
+  }
+
+  // A blink of light when the player changes bodies.
+  showSwap() {
+    this.el.swap.classList.remove('show');
+    void this.el.swap.offsetWidth;
+    this.flashOn('swap', 0.5);
   }
 
   showDistrict(name) {

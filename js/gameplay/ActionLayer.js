@@ -74,7 +74,7 @@ export class ActionLayer {
           spiked: () => {
             this.radio.say('roadblock_hit');
             rig.addShake(0.6);
-            hud.flash('Tyres popped!');
+            hud.flash('Tires popped!');
           },
         },
       },

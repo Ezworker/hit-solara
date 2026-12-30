@@ -8,6 +8,7 @@ const RATE = 1 / 14;
 const RANGE = 105; // Metres from the centre to the rim.
 const GPS = '#c98bff';
 const GOLD = '#ffc43d';
+const LOCK_TAP = 14;
 const STAR_TAP = 26; // Pixels around a mission star that count as tapping it.
 const ARRIVED = 16;
 
@@ -78,6 +79,8 @@ export class Minimap {
     this.open = false;
     this.me = { x: 0, z: 0, yaw: 0 };
     this.car = null; // Position of the character's own car, for a blip.
+    this.closed = () => null; // (zone) => why it is locked, or null.
+    this.note = overlay.querySelector('.map-note');
     this.story = null; // { start, goal, foes, friends }, set by MissionEngine. Each has x and z, or is null.
     this.zoom = 1;
     this.center = { x: AREA.x + AREA.w / 2, z: AREA.z + AREA.h / 2 };
@@ -93,6 +96,7 @@ export class Minimap {
     if (this.open) this.close();
     else {
       this.open = true;
+      this.note.textContent = '';
       this.overlay.hidden = false;
       this.fingers.clear();
       this.drawFull();
@@ -281,6 +285,13 @@ export class Minimap {
     const { zones } = this.world.data;
     for (const zone of zones) {
       const [x, y] = project(zone.x, zone.z);
+      if (this.closed(zone)) { // Dimmed, with a padlock.
+        g.globalAlpha = 0.55;
+        this.badge(g, x, y, '', '#141c27', r * 0.85);
+        this.icon(g, x, y, 'lock', r * 1.15, '#aab4c0');
+        g.globalAlpha = 1;
+        continue;
+      }
       this.badge(g, x, y, '', '#141c27', r * 1.05);
       this.icon(g, x, y, ZONE_ICONS[zone.kind], r * 1.45, ZONE_COLORS[zone.kind]);
     }
@@ -455,6 +466,11 @@ export class Minimap {
 
   tap(e) {
     const { x, z } = this.toMap(e.clientX, e.clientY);
+    const away = (q) => Math.hypot(q.x - x, q.z - z);
+    const place = this.world.data.zones.reduce((a, b) => (away(b) < away(a) ? b : a));
+    const locked = away(place) * this.scale < LOCK_TAP && this.closed(place) ? place : null;
+    this.note.textContent = locked ? `${locked.name}: ${this.closed(locked)}` : '';
+    if (locked && !(this.story?.start && Math.hypot(this.story.start.x - x, this.story.start.z - z) * this.scale < STAR_TAP)) return;
     const onPin = this.waypoint && Math.hypot(this.waypoint.x - x, this.waypoint.z - z) * this.scale < 24;
     // A tap on the star routes to the mission exactly.
     const start = this.story?.start;

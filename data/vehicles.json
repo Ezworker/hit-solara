@@ -46,7 +46,7 @@
     "topSpeed": 34, "reverseSpeed": 8, "accel": 7.5, "brake": 15, "grip": 13, "handbrakeGrip": 6,
     "maxSteer": 0.62, "steerFalloff": 0.04, "halfWidth": 1.27, "halfLength": 4.8, "height": 3.5,
     "wheelBase": 6.2, "track": 2.04, "wheelRadius": 0.54, "sag": 0.16, "damping": 0.7, "mass": 9, "armor": 0.16,
-    "engine": [0, 2.2, 3.9], "view": { "distance": 15, "height": 3.8, "pitch": 0.27 }
+    "engine": [0, 2.2, 3.9], "view": { "distance": 19, "height": 5, "pitch": 0.36 }
   },
   "speedboat": {
     "name": "Speedboat", "kind": "boat",

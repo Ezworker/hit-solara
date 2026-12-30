@@ -20,9 +20,9 @@ function curve(points, t, out) {
 }
 
 export class Cutscene {
-  // find(id): the character { x, y, z, yaw } standing in for a speaker, or undefined.
-  constructor({ camera, world, colliders, voice, ui, find }) {
-    Object.assign(this, { camera, world, colliders, voice, ui, find });
+  // find(id): the character { x, y, z, yaw } standing in for a speaker, or undefined. stage(place) moves them.
+  constructor({ camera, world, colliders, voice, ui, find, stage }) {
+    Object.assign(this, { camera, world, colliders, voice, ui, find, stage });
     this.def = null;
     this.eye = [0, 0, 0];
     this.look = [0, 0, 0];
@@ -30,7 +30,8 @@ export class Cutscene {
 
   get playing() { return this.def !== null; }
 
-  // onEnd(skipped) runs once.
+  // A shot is { rail, look } or { on, angle, dist }, plus lines, time, fov, place, and card for white text on
+  // black. onEnd(skipped) runs once. If skipped, everyone still ends up where the last shot wanted them.
   play(def, onEnd) {
     Object.assign(this, { def, onEnd, index: -1, view: { x: 0, z: 0, high: false } });
     this.voice.clear();
@@ -50,6 +51,8 @@ export class Cutscene {
     const talk = (shot.lines ?? []).reduce((sum, id) => sum + this.voice.length(id) + 0.25, 0);
     Object.assign(this, { shot, time: 0, spoken: false, expected: Math.max(shot.time ?? 0, talk + TAIL, 1.5) });
     if (shot.dip) this.ui.dip();
+    this.ui.card(shot.card ?? null);
+    if (shot.place) this.stage(shot.place);
     this.view.high = Boolean(shot.high);
   }
 
@@ -74,6 +77,7 @@ export class Cutscene {
   place(shot) {
     const t = smooth(Math.min(1, this.time / this.expected));
     const { camera, eye, look, view } = this;
+    if (shot.card && !shot.rail) return; // Black screen: the camera can wait.
     if (shot.rail) {
       // Long flights keep an even speed. Short moves ease in and out.
       const u = shot.high ? Math.min(1, this.time / this.expected) : t;
@@ -114,6 +118,7 @@ export class Cutscene {
 
   end(skipped) {
     if (!this.def) return;
+    if (skipped) for (const shot of this.def.shots.slice(this.index + 1)) if (shot.place) this.stage(shot.place);
     for (const id of this.def.people ?? []) {
       const person = this.find(id);
       if (person) person.talk = false;
@@ -123,6 +128,7 @@ export class Cutscene {
     this.voice.left = 0;
     this.voice.quiet = false;
     this.ui.letterbox(false);
+    this.ui.card(null);
     this.onEnd(skipped);
   }
 }

@@ -16,12 +16,12 @@ export class WantedSystem {
     this.timer = 0;
   }
 
-  // For story missions. { min, max, frozen, noDecay, pursuit, cooldown, units }: star limits, ignore new crimes,
+  // For story missions. { min, max, frozen, noDecay, pursuit, cooldown, units, sight }: star limits, ignore new crimes,
   // never cool down, police always know where the player is, seconds of search before the heat is
-  // gone, most police cars at once.
+  // gone, most police cars at once, how far police see (1 = normal).
   // Pass null to return to normal.
   setHeatOverride(config) {
-    this.override = config ?? {};
+    this.override = { ...config };
     this.applyStars(this.stars);
   }
 

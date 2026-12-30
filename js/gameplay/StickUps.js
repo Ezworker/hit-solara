@@ -19,6 +19,7 @@ export class StickUps {
       };
       return { zone, clerkAt: place(CLERK_AT), tillAt: place(TILL_AT), yaw: (zone.turn * Math.PI) / 2, clerk: null, progress: 0, total: 0, openAt: 0, hireAt: 0 };
     });
+    this.closed = () => null; // (zone) => why the story does not allow this yet, or null.
     this.bundles = [];
     this.idle = [];
     this.alarms = [];
@@ -78,6 +79,12 @@ export class StickUps {
   hold(store, d, dt, now) {
     const { clerk } = store;
     const aimed = this.threatened(store, d);
+    const closed = aimed && this.closed(store.zone);
+    if (closed) {
+      if (now - (store.toldAt ?? -99) > 6) this.events.say(closed);
+      store.toldAt = now;
+      return;
+    }
     clerk.handsUp = clerk.state !== 'down' && (aimed || (now < store.openAt && d < 14));
     if (now < store.openAt) {
       if (aimed && !store.told) {

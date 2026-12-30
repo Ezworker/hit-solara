@@ -41,7 +41,7 @@ const MARKUP = `
   ${pad('focus', 'eye', 'Focus')}
   <div id="wheel-root" hidden></div>
   <div id="crew-root" hidden></div>
-  <div id="full-map" hidden><canvas></canvas><button class="glass close" type="button">CLOSE</button>
+  <div id="full-map" hidden><canvas></canvas><button class="glass close" type="button">CLOSE</button><p class="map-note" role="status"></p>
     <div class="zoom"><button class="glass" type="button" data-zoom="in" aria-label="Zoom in">+</button><button class="glass" type="button" data-zoom="out" aria-label="Zoom out">−</button><button class="glass" type="button" data-zoom="reset">Reset</button></div>
     <div class="legend"><p>Tap: set or clear waypoint. Pinch or scroll: zoom. Drag: pan.</p>
       <span class="story">★ Next mission</span><span class="safehouse">${ICONS.house}Safehouse</span><span class="garage">${ICONS.garage}Garage</span><span class="guns">${ICONS.pistol}Gun shop</span><span class="store">${ICONS.cart}Store</span></div></div>

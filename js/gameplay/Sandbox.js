@@ -5,8 +5,10 @@ import { eraseSave, number, readSave, writeSave } from '../core/SaveGame.js';
 import { BurnerPhone } from '../ui/BurnerPhone.js';
 import { ZoneMarkers } from '../world/ZoneMarkers.js';
 import { CharacterSwitch } from './CharacterSwitch.js';
+import { CrewIdle } from './CrewIdle.js';
 import { EconomySystem } from './EconomySystem.js';
 import { StickUps } from './StickUps.js';
+import { Unlocks } from './Unlocks.js';
 
 const LIMIT = 700; // A saved position further out than this is a mistake.
 const DELIVERY = { near: 45, tries: 60, good: 90 };
@@ -21,6 +23,9 @@ export class Sandbox {
     this.story = null; // MissionEngine, which also sets onSwitch.
     this.onSwitch = null;
     this.markers = new ZoneMarkers(scene, world);
+    this.unlocks = new Unlocks(data.unlocks, () => this.applyUnlocks());
+    this.idle = new CrewIdle({ people: city.pedestrians, world });
+    this.look = 0;
     action.events = {
       jacked: () => { this.stats.jacked++; },
       survived: (stars) => { this.stats.best = Math.max(this.stats.best, stars ?? 0); },
@@ -30,6 +35,9 @@ export class Sandbox {
       player, action, bubble, rig, camera, data: data.crew,
       events: {
         blocked: actions.flash,
+        sealed: (id) => this.unlocks.reason(id),
+        whereabouts: (id) => this.onSwitch?.find(id) ?? this.crew.members[id],
+        near: (id, swap) => this.changeOver(id, swap),
         depart: (id) => {
           this.onSwitch?.depart(id);
           hud.closeOverlays();
@@ -76,7 +84,8 @@ export class Sandbox {
       world, player, vehicles, action, rig, panel: hud.shop, prices: data.economy, weapons: data.weapons,
       actions: { flash: actions.flash, save: () => this.save(), openCrew: () => hud.crewWheel.show() },
     });
-    this.economy.stranger = ({ needs, owner }) => Boolean(needs) && !this.campaign.done.includes(needs) && this.crew.active !== owner;
+    this.economy.closed = this.minimap.closed = this.markers.closed = (zone) => this.unlocks.closed(zone);
+    this.stickUps.closed = (zone) => (this.story.running ? null : this.unlocks.reason(this.unlocks.keyOf(zone)));
     this.phone = new BurnerPhone(document.getElementById('phone'), this.members, data.economy.delivery, {
       onCrew: (id) => this.callCrew(id),
       onLou: () => this.callLou(),
@@ -117,7 +126,6 @@ export class Sandbox {
       input.clear();
       action.paused[open ? 'add' : 'delete']('guide');
     };
-    this.minimap = minimap;
     this.restore();
     this.showCharacter();
     // Phones close tabs without warning, so progress is also kept whenever the game goes to the background.
@@ -126,9 +134,17 @@ export class Sandbox {
 
   get members() { return this.data.crew.order.map((id) => ({ id, ...this.data.crew.members[id] })); }
 
+  // Someone new or somewhere new is open.
+  applyUnlocks() {
+    this.action.radio.enabled = this.unlocks.has('policeRadio');
+    if (!this.crew) return;
+    this.showCharacter();
+    this.phone.setLocked((id) => this.unlocks.reason(id === 'lou' ? 'louContact' : id));
+  }
+
   showCharacter() {
-    const { hud, crew, members } = this;
-    hud.setCharacter(members.map((m) => m.letter), members.findIndex((m) => m.id === crew.active));
+    const { hud, crew, members, unlocks } = this;
+    hud.setCharacter(members.map((m) => ({ letter: m.letter, active: m.id === crew.active, locked: !unlocks.has(m.id) })));
     this.phone.setActive(crew.active);
   }
 
@@ -139,8 +155,32 @@ export class Sandbox {
     const m = crew.members[id];
     return {
       name: m.short, place: world.landDistance(m.x, m.z).owner?.name ?? 'At sea', ammo: m.role, current: id === crew.active,
-      health: m.health / state.config.max, armor: m.armor / m.maxArmor, focus: m.focus / state.config.max,
+      locked: !this.unlocks.has(id), health: m.health / state.config.max, armor: m.armor / m.maxArmor, focus: m.focus / state.config.max,
     };
+  }
+
+  // Hands the player over to someone close by. swap(shared) changes who is on screen.
+  changeOver(id, swap) {
+    const { crew, player, action, hud, input } = this;
+    const before = crew.active;
+    const { vehicle } = player;
+    const shared = Boolean(vehicle) && this.onSwitch?.find(id)?.vehicle === vehicle;
+    hud.closeOverlays();
+    this.economy.close();
+    input.clear();
+    action.combat.clearThrown();
+    action.focus.stop();
+    this.onSwitch?.near(id); // The companion's body becomes the player's.
+    this.idle.remove(id);
+    if (vehicle && !shared) {
+      Object.assign(vehicle.physics, { vx: 0, vz: 0, yawRate: 0, speed: 0 });
+      this.actions.leave();
+    }
+    crew.store();
+    swap(shared);
+    this.onSwitch?.left(before, shared);
+    hud.showSwap();
+    this.showCharacter();
   }
 
   // The story moves the picture to a character standing at a given spot.
@@ -165,13 +205,23 @@ export class Sandbox {
       return;
     }
     const why = crew.obstacle(id);
-    if (why === null) crew.begin(id);
+    if (this.unlocks.reason(id)) {
+      phone.say(why);
+      this.actions.flash(why);
+    } else if (why === null) crew.begin(id);
     else phone.say(`${m.short}: "${m.status[Math.floor(Math.random() * m.status.length)]}" ${why}`);
   }
 
   // Big Lou leaves Mathew's car by the road, out of sight.
   callLou() {
     const { phone, player, vehicles, action, data } = this;
+    const locked = this.unlocks.reason('louContact');
+    if (locked) {
+      phone.say(locked);
+      this.actions.flash(locked);
+      return;
+    }
+    if (this.story.onCall('lou')) return;
     if (this.story.running) {
       phone.say('Big Lou: "You are on a job, pal. Finish it, then call me."');
       return;
@@ -236,7 +286,7 @@ export class Sandbox {
     return writeSave({
       cash: state.cash, stats: this.stats, crew: crew.snapshot(), cars, paintSet: data.economy.garage.paints.length,
       weapons: Object.fromEntries(combat.owned), weapon: combat.current,
-      campaign: this.campaign,
+      campaign: this.campaign, unlocks: this.unlocks.snapshot(),
     });
   }
 
@@ -244,7 +294,6 @@ export class Sandbox {
     const { data: saved, problem } = readSave();
     if (problem) this.actions.flash(problem);
     const { action, crew, vehicles, data } = this;
-    this.fresh = !saved;
     if (saved) {
       const { state, combat } = action;
       state.cash = Math.round(number(saved.cash, state.cash, 0, 1e9));
@@ -270,6 +319,10 @@ export class Sandbox {
         if (Array.isArray(list)) this.campaign[key] = [...new Set(list.filter((id) => typeof id === 'string'))];
       }
     }
+    this.unlocks.restore(saved?.unlocks);
+    this.applyUnlocks();
+    if (!this.unlocks.has(crew.active)) crew.active = data.crew.start;
+    this.fresh = !this.campaign.done.length && !this.campaign.seen.length; // The story has not begun.
     crew.become(crew.active);
     vehicles.stream(null); // Creates the personal cars.
     for (const { id } of this.members) {
@@ -293,6 +346,13 @@ export class Sandbox {
   // --- Loop ------------------------------------------------------------------
 
   step(dt) {
+    this.look -= dt;
+    if (this.look <= 0) {
+      this.look = 0.3;
+      const b = this.player.vehicle?.physics ?? this.player;
+      if (this.story?.running) this.idle.clear();
+      else this.idle.update(Object.values(this.crew.members).filter((m) => m.id !== this.crew.active && this.unlocks.has(m.id)), b.x, b.z);
+    }
     this.economy.step();
     this.stickUps.step(dt);
     const { player, action, crew } = this;

@@ -53,7 +53,7 @@ export class MissionCast {
     o.health = Math.min(o.full, o.health + role.heal * dt);
     const { vehicle } = player;
     if (o.seat) {
-      if (o.seat.vehicle === vehicle) {
+      if (o.seat.vehicle === vehicle && !o.post) {
         this.shootFromSeat(o, role, dt);
         return;
       }

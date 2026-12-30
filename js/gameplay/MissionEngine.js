@@ -26,16 +26,19 @@ export class MissionEngine {
     this.chase = new ChaseVehicles({ vehicles, colliders, police: action.police, city, config: data.chasers });
     this.cast.rivals = () => this.chase.active;
     this.extras = new Map(); // Characters who only exist in the current cutscene.
-    this.cutscene = new Cutscene({ camera, world, colliders, voice: action.voice, ui: this.ui, find: (id) => this.find(id) });
+    this.cutscene = new Cutscene({ camera, world, colliders, voice: action.voice, ui: this.ui, find: (id) => this.find(id), stage: (place) => this.placeAll(place) });
     this.fading = null;
     this.quiet = null; // Start marker to ignore until the player walks away from it.
     this.target = null;
-    this.crewLock = () => 'Not in the middle of a mission';
+    // Only between two people who are both there, and only in stages that allow it.
+    this.crewLock = (id) => (this.run.stage?.swap && this.cast.allies.has(id) ? null : 'Not in the middle of a mission');
     this.pins = { start: null, goal: null, foes: [], friends: [] };
     this.minimap.story = this.pins;
     city.pedestrians.onKilled = (o) => this.killed(o);
     action.onEnding = (kind) => this.onEnding(kind);
-    sandbox.onSwitch = { depart: (id) => this.onDepart(id) };
+    sandbox.onSwitch = {
+      depart: (id) => this.takePlace(id), near: (id) => this.takePlace(id), left: (id, shared) => this.leaveBehind(id, shared), find: (id) => this.companion(id),
+    };
     sandbox.story = this;
     hud.hints.watch = this.watchers();
   }
@@ -73,6 +76,18 @@ export class MissionEngine {
     this.fade(() => this.open(id, from, bag));
   }
 
+  // For the DEV menu: everything the earlier missions would have opened.
+  jumpTo(id) {
+    const { order } = this.data;
+    const before = order.slice(0, order.indexOf(id));
+    this.sandbox.unlocks.grant(before.flatMap((k) => [...this.grants(k, 'start'), ...this.grants(k, 'pass')]));
+    this.campaign.done = order.filter((k) => before.includes(k) || this.campaign.done.includes(k));
+    this.start(id);
+  }
+
+  // when: 'start' or 'pass'.
+  grants(id, when) { return this.mission(id).grants?.[when] ?? []; }
+
   open(id, from, bag) {
     const { action, player, sandbox, hud } = this;
     if (!this.run && !sandbox.fresh) sandbox.save(); // A first visit cut short starts over with the intro.
@@ -88,6 +103,7 @@ export class MissionEngine {
     action.radio.reset();
     if (bag) this.unpack(bag);
     const def = this.mission(id);
+    sandbox.unlocks.grant(this.grants(id, 'start'));
     while (!def.stages[from].checkpoint) from--;
     this.run = { id, def, index: from, checkpoint: from, stage: null, time: 0, officers: 0, bag: this.pack() };
     action.toughness = def.toughness ?? this.data.toughness;
@@ -149,6 +165,7 @@ export class MissionEngine {
     const { action, sandbox, vehicles, hud, player } = this;
     if (this.cutscene.playing) this.cutscene.end(true);
     this.dropExtras();
+    this.showProp(null);
     this.cast.clear();
     this.chase.clear();
     for (const v of this.props) {
@@ -159,6 +176,7 @@ export class MissionEngine {
     for (const o of action.police.officers) o.keep = false;
     for (const car of this.cars.values()) {
       car.mission = false;
+      car.name = car.spec.name;
       vehicles.setMods(car, car.mods.armor, car.mods.engine);
       if (!car.staged && !car.physics.dead) continue;
       car.staged = null;
@@ -199,6 +217,8 @@ export class MissionEngine {
       if (s.stars) action.wanted.setStars(s.stars, this.body.x, this.body.z);
       else action.wanted.clear();
     }
+    this.showProp(s.prop);
+    for (const id of s.leave ?? []) this.cast.removeAlly(id);
     for (const [id, at] of Object.entries(s.cars ?? {})) this.addCar(id, at);
     for (const [id, at] of Object.entries(s.allies ?? {})) {
       const m = this.sandbox.crew.members[id];
@@ -234,6 +254,17 @@ export class MissionEngine {
     if (OBJECTIVES[run.stage.type].skip(this, run.stage) !== false) this.advance();
   }
 
+  // prop: { model, x, z, yaw } to pick up during this stage, or nothing.
+  showProp(prop) {
+    if (this.prop) this.scene.remove(this.prop);
+    this.prop = null;
+    if (!prop) return;
+    this.prop = this.assets.getModel(prop.model);
+    this.prop.position.set(prop.x, this.world.getGroundHeightAt(prop.x, prop.z) + (prop.y ?? 0), prop.z);
+    this.prop.rotation.y = prop.yaw ?? 0;
+    this.scene.add(this.prop);
+  }
+
   // A named group of enforcers or chasing vehicles. Each group appears once per stage run.
   spawn(group, alert) {
     const def = this.run.def.groups[group];
@@ -265,6 +296,7 @@ export class MissionEngine {
     car.physics.place(x, z, yaw);
     car.mission = true;
     car.driver = null;
+    car.name = def.name ?? car.spec.name;
     vehicles.setMods(car, car.mods.armor, car.mods.engine);
     car.toughness *= this.data.carToughness; // Story cars take a beating.
     this.cars.set(id, car);
@@ -332,8 +364,9 @@ export class MissionEngine {
       focus: () => action.focus.active,
       weapons: () => hud.wheel.open,
       handbrake: () => Boolean(this.player.vehicle?.physics.drifting),
-      crew: () => Boolean(sandbox.crew.flight),
+      crew: () => Boolean(sandbox.crew.flight || sandbox.crew.glide),
       phone: () => sandbox.phone.open,
+      lou: () => sandbox.phone.open,
       search: () => !action.wanted.stars,
       respray: () => Boolean(sandbox.economy.open),
       crouch: () => this.player.crouching,
@@ -346,9 +379,8 @@ export class MissionEngine {
     const def = this.data.cutscenes[id];
     const { action, player, hud, input, rig, sandbox } = this;
     hud.closeOverlays();
-    if (player.vehicle && def.place?.[sandbox.crew.active]) this.actions.leave();
     if (player.vehicle) Object.assign(player.vehicle.physics, { vx: 0, vz: 0, yawRate: 0 });
-    for (const [who, [x, z, yaw]] of Object.entries(def.place ?? {})) this.placeActor(who, x, z, yaw);
+    this.placeAll(def.place);
     for (const { model, x, z, yaw = 0 } of def.props ?? []) {
       const prop = this.assets.getModel(model);
       prop.position.set(x, this.world.getGroundHeightAt(x, z), z);
@@ -381,16 +413,26 @@ export class MissionEngine {
     });
   }
 
-  placeActor(id, x, z, yaw) {
+  // place: { character: [x, z, yaw, pose] }. pose 'pinned' is on their knees, 'held' also has their hands up.
+  placeAll(place) {
+    for (const [who, at] of Object.entries(place ?? {})) this.placeActor(who, ...at);
+  }
+
+  // "officer2" is a second copy of the officer model.
+  placeActor(id, x, z, yaw, pose) {
     const { player, sandbox, cast } = this;
-    if (sandbox.crew.active === id) player.place(x, z, yaw);
-    else if (cast.allies.has(id)) {
+    if (sandbox.crew.active === id) {
+      if (player.vehicle) this.actions.leave();
+      player.place(x, z, yaw);
+    } else if (cast.allies.has(id)) {
       const y = this.world.getGroundHeightAt(x, z);
       Object.assign(cast.allies.get(id), { x, y, z, px: x, py: y, pz: z, yaw, face: yaw, seat: null, state: 'walk', speed: 0 });
     } else {
       const { people } = cast;
+      const old = this.extras.get(id);
+      if (old) old.keep = !(old.gone = true);
       people.makeRoom();
-      const o = people.create(x, this.world.getGroundHeightAt(x, z), z, yaw, { role: 'ally', id, figure: id, keep: true, brain: (p, dt) => people.advance(p, yaw, 0, 8, dt) });
+      const o = people.create(x, this.world.getGroundHeightAt(x, z), z, yaw, { role: 'ally', id, figure: id.replace(/\d+$/, ''), keep: true, low: Boolean(pose), handsUp: pose === 'held', brain: (p, dt) => people.advance(p, yaw, 0, 8, dt) });
       if (o) this.extras.set(id, o);
     }
   }
@@ -478,11 +520,12 @@ export class MissionEngine {
 
   pass() {
     const { run: { id, def }, action, campaign, sandbox } = this;
+    this.settleCrew();
     this.cleanUp();
     action.wanted.clear();
     action.state.cash += def.reward;
-    for (const weapon of def.unlocks ?? []) action.combat.give(weapon);
     if (!campaign.done.includes(id)) campaign.done.push(id);
+    sandbox.unlocks.grant(this.grants(id, 'pass'));
     const next = this.nextId;
     this.quiet = next;
     chime();
@@ -494,16 +537,49 @@ export class MissionEngine {
     sandbox.save();
   }
 
+  // Companions stay where the mission ended, so they are close by afterward.
+  settleCrew() {
+    const { cast, sandbox } = this;
+    for (const [id, o] of cast.allies) {
+      if (o.seat) cast.stepOut(o);
+      Object.assign(sandbox.crew.members[id], { x: o.x, y: o.y, z: o.z, yaw: o.yaw });
+    }
+  }
+
   // --- Switching characters during a mission ----------------------------------
 
+  // Where a companion is, and in what: { x, z, vehicle }, or undefined.
+  companion(id) {
+    const o = this.run && this.cast.allies.get(id);
+    return o ? { x: o.x, z: o.z, vehicle: o.seat?.vehicle ?? null } : undefined;
+  }
+
   // The companion being switched to is standing right there, so take over from that spot.
-  onDepart(id) {
+  takePlace(id) {
     const { cast, sandbox } = this;
     const ally = this.run && cast.allies.get(id);
     if (!ally) return;
     const { x, y, z, yaw } = ally.seat ? { ...ally.seat.vehicle.physics } : ally;
     Object.assign(sandbox.crew.members[id], { x, y, z, yaw });
     cast.removeAlly(id);
+  }
+
+  // Whoever the player was becomes the companion, in the same car if they share one.
+  leaveBehind(id, shared) {
+    if (!this.run) return;
+    const { x, z, yaw } = this.sandbox.crew.members[id];
+    const o = this.cast.addAlly(id, x, z, yaw);
+    if (o && shared) this.cast.seat(o, this.player.vehicle);
+  }
+
+  // --- Phone ------------------------------------------------------------------
+
+  // The player calls a contact. Returns true if the mission was waiting for it.
+  onCall(who) {
+    const s = this.run?.stage;
+    if (s?.type !== 'phone_call' || s.to !== who) return false;
+    this.run.called = true;
+    return true;
   }
 
   // --- Loop ------------------------------------------------------------------
@@ -522,7 +598,7 @@ export class MissionEngine {
     const s = run.stage;
     const car = s.need && this.cars.get(s.need);
     if (car && (car.wrecked || car.physics.flooded)) {
-      this.fail('Vehicle Destroyed', `You needed the ${car.name}.`);
+      this.fail('Vehicle Destroyed', `${car.name} is gone.`);
       return;
     }
     for (const o of this.cast.allies.values()) {

@@ -359,6 +359,38 @@ const MODELS = {
     },
   }),
 
+  // Runs the coast's drug money: long plum coat, gold chain, shaved head, dark beard.
+  viktor: (m) => hero(m, {
+    jacket: '#43203f', shirt: '#121216', pants: '#1d1e24', shoes: '#111214', skin: '#d3a183', hair: '#8d6a55', width: 1.14,
+    extra(w) {
+      w.box(0, 0.63, 0.09, 0.2, 0.12, 0.08, '#2a211d'); // Beard.
+      w.box(0, 0.5, 0.155, 0.2, 0.03, 0.02, '#d8b04a'); // Chain.
+      w.box(0, -0.3, -0.02, 0.46, 0.44, 0.27, '#43203f', { taper: 0.95 }); // Coat tails.
+    },
+  }),
+
+  // Big Lou: red cap, heavy work shirt, grease-stained apron.
+  lou: (m) => hero(m, {
+    jacket: '#7a3b2a', shirt: '#d9d2c2', pants: '#39424d', shoes: '#3b2c22', skin: '#cf9a72', hair: '#2b2b2b', width: 1.26,
+    extra(w) {
+      w.box(0, 0.86, 0, 0.23, 0.09, 0.25, '#a5312a');
+      w.box(0, 0.86, 0.17, 0.19, 0.03, 0.12, '#7c211c');
+      w.box(0, 0.64, 0.115, 0.17, 0.05, 0.03, '#2b2b2b'); // Moustache.
+      w.box(0, -0.12, 0.16, 0.36, 0.52, 0.03, '#4a4f55');
+    },
+  }),
+
+  // A police officer for cutscenes. On the street, officers use the crowd's body.
+  officer: (m) => hero(m, {
+    jacket: '#2f4570', shirt: '#1c2333', pants: '#1c2333', shoes: '#111214', skin: '#c48f68', hair: '#2b241f', width: 1.06,
+    extra(w) {
+      w.box(0, 0.88, 0, 0.26, 0.08, 0.28, '#1c2333'); // Cap.
+      w.box(0, 0.87, 0.17, 0.18, 0.025, 0.1, '#111214');
+      w.box(0.12, 0.42, 0.15, 0.07, 0.08, 0.02, '#e2b23c');
+      w.box(0, 0.08, 0, 0.48, 0.07, 0.3, '#111214');
+    },
+  }),
+
   // Syndicate enforcers share the crowd's limbs. PedestrianPool draws these two parts for them.
   enforcer: (m) => {
     const root = new THREE.Group();
@@ -387,6 +419,12 @@ const MODELS = {
     for (const [x, z, a, b] of [[0, -0.25, 1.1, 0.02], [0, 0.25, 1.1, 0.02], [-0.55, 0, 0.02, 0.5], [0.55, 0, 0.02, 0.5], [0.1, 0, 0.02, 0.5], [-0.2, 0.05, 0.6, 0.02]]) w.box(x, 0.898, z, a, 0.006, b, '#dfe9f7');
     w.box(0.36, 0.898, 0.08, 0.24, 0.008, 0.2, '#e2553c'); // The vault.
     w.box(-0.8, 0.88, 0.32, 0.14, 0.14, 0.14, '#e7e2d3');
+  }),
+
+  duffel: (m) => part(m, 'duffel', (w) => {
+    w.box(0, 0, 0, 0.8, 0.3, 0.36, '#3d4a38', { taper: 0.9 });
+    w.box(0, 0.29, 0, 0.6, 0.02, 0.06, '#1b1d20');
+    for (const x of [-0.2, 0.2]) w.box(x, 0, 0, 0.05, 0.31, 0.38, '#1b1d20');
   }),
 
   briefcase: (m) => part(m, 'briefcase', (w) => {

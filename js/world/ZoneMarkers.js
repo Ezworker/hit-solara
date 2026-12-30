@@ -49,6 +49,7 @@ function signMesh({ text, x, y, z, yaw, w, h }) {
 
 export class ZoneMarkers {
   constructor(scene, world) {
+    this.closed = () => null; // (zone) => why it is locked. Locked places show no ring.
     const ring = ringGeometry();
     const glow = glowGeometry();
     const flat = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
@@ -86,7 +87,7 @@ export class ZoneMarkers {
       const near = Math.hypot(zone.x - x, zone.z - z) < VISIBLE;
       group.visible = near;
       if (sign) sign.visible = near;
-      if (halo) halo.visible = busy !== 'all' && zone !== busy;
+      if (halo) halo.visible = busy !== 'all' && zone !== busy && !this.closed(zone);
       if (near && halo) halo.scale.set(zone.r * pulse, 1, zone.r * pulse);
     }
   }

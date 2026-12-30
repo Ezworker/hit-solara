@@ -8,6 +8,7 @@ export class MissionHud {
     root.innerHTML = `
       <div class="bars-box"><i></i><i></i></div>
       <button class="skip glass" type="button" hidden>SKIP<small>Space</small></button>
+      <div class="title-card" hidden></div>
       <div class="fade"></div>
       <div class="toast glass" role="status"></div>
       <section class="card passed" role="dialog" aria-label="Mission passed" hidden>
@@ -18,7 +19,7 @@ export class MissionHud {
         <div><button type="button" class="go">RETRY CHECKPOINT</button><button type="button" class="leave">EXIT MISSION</button></div></section>`;
     parent.append(root);
     const $ = (name) => root.querySelector(name);
-    Object.assign(this, { root, skip: $('.skip'), black: $('.fade'), note: $('.toast'), passed: $('.passed'), failed: $('.failed') });
+    Object.assign(this, { root, skip: $('.skip'), black: $('.fade'), note: $('.toast'), titleCard: $('.title-card'), passed: $('.passed'), failed: $('.failed') });
     this.skip.addEventListener('click', () => this.onSkip?.());
     window.addEventListener('keydown', (e) => {
       if (e.repeat || !['Space', 'Enter'].includes(e.code)) return;
@@ -50,6 +51,12 @@ export class MissionHud {
     this.black.classList.add('dip');
   }
 
+  // White words on black between two scenes, or null.
+  card(text) {
+    this.titleCard.textContent = text ?? '';
+    this.titleCard.hidden = !text;
+  }
+
   toast(text) {
     this.note.textContent = text;
     this.note.classList.add('show');
@@ -67,7 +74,7 @@ export class MissionHud {
   }
 
   showPassed({ chapter, title, reward, perk, next }) {
-    this.fill(this.passed, { title: `${chapter}: ${title}`, reward: `+$${reward.toLocaleString('en-US')}`, perk, next });
+    this.fill(this.passed, { title: `${chapter}: ${title}`, reward: reward ? `+$${reward.toLocaleString('en-US')}` : '', perk, next });
     clearTimeout(this.passedTimer);
     this.passedTimer = setTimeout(() => { this.passed.hidden = true; }, PASSED * 1000);
   }

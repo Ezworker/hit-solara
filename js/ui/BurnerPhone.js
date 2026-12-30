@@ -60,6 +60,15 @@ export class BurnerPhone {
     for (const b of this.root.querySelectorAll('[data-contact]')) b.classList.toggle('me', b.dataset.contact === active);
   }
 
+  // reason(id) returns why a contact is locked, or null.
+  setLocked(reason) {
+    for (const b of this.root.querySelectorAll('[data-contact]')) {
+      const locked = Boolean(reason(b.dataset.contact));
+      b.classList.toggle('locked', locked);
+      b.lastElementChild.innerHTML = locked ? ICONS.lock : '›';
+    }
+  }
+
   say(text) {
     this.reply.textContent = text;
     this.reply.hidden = false;

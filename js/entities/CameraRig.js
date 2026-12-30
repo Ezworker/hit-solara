@@ -59,6 +59,8 @@ export class CameraRig {
 
     const mode = aim ? AIM : !drive ? FOOT : drive.view ?? (drive.boat ? BOAT : DRIVE);
     const ease = 1 - Math.exp(-5 * dt);
+    if (drive?.view && this.viewing !== drive.view) this.pitch = mode.pitch; // Long vehicles: look over the roof from the start.
+    this.viewing = drive?.view;
     const speed = drive ? Math.abs(drive.speed) : 0;
     this.distance += (mode.distance + speed * 0.045 - this.distance) * ease;
     this.height += (mode.height - (crouching ? 0.5 : 0) - this.height) * ease;

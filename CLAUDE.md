@@ -35,7 +35,7 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 - Hard boundaries: closed north Hwy 101 bridge, ocean perimeter engine-kill, airspace ceiling.
 
 ## Playable trio
-Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
+Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, switching is a 0.5s camera glide with no pause (`CharacterSwitch.hop`). Farther away it is the sky-zoom. Never show locked characters as available: ask `sandbox.unlocks`.
 
 ## UI
 - Translucent dark glass: dark tinted panels, thin light borders, rounded corners. No live `backdrop-filter` blur: it is too slow on phones.
@@ -59,6 +59,16 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 - New touch controls must be listed in `CONTROLS` in `js/ui/HUDEditor.js`, so players can move them.
 - Vehicles with an `owner` in `vehicleSpawns` are a character's own car: they persist, and their paint and upgrades are saved.
 
+## Story canon: Chapter 1, "Driftwood Heat"
+- Mathew and Ellie only. Intro (two years ago), Prologue "Last Call" (Ellie is arrested, 8 months pass), then Out the Gate, Last Few Bucks, Old Habits, Viktor's Villa, No Way Home. It ends in exile in Riverbend.
+- Ray Mercer, Victor Halvorsen and Agent Hale first appear in Chapter 2. Their models exist already. Viktor (Chapter 1) and Victor Halvorsen are different people.
+- US English spelling in everything the player reads.
+
+## Story unlocks
+- `js/gameplay/Unlocks.js` owns what is open. Items and their "how to unlock" text: `data/unlocks.json`. Missions open items with `grants: { start, pass }` in `data/missions.json`.
+- Anything new that the story should gate asks `unlocks.has(id)` or `unlocks.reason(id)`. Zones are matched by kind, safehouses by zone id.
+- DEV mission buttons grant everything earlier missions open. `Unlock All (Sandbox)` opens everything.
+
 ## Story missions
 - `js/gameplay/MissionEngine.js` runs everything in `data/missions.json`: missions, stages, checkpoints, cutscenes, hints and enemy stats. Add content there, not in code. Like `Sandbox`, it has `frame()` (real time) and `step()` (game time).
 - Objective types live in `js/gameplay/Objectives.js` as `{ begin, step, skip }`. Every type needs a working `skip`, because DEV and the tests use it. One-off set pieces go in `MissionEvents.js`.
@@ -70,7 +80,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 - Progress is saved only when a mission is passed or exited, never in the middle of one.
 
 ## Planned systems (build only in their phase)
-- Phase 6: heist planning board, Chapters 2 and 3, 3 heists, offline pre-generated Edge-TTS voices.
+- Phase 6: Chapters 2 and 3, heist planning board, 3 heists, Ray as a playable character, offline pre-generated Edge-TTS voices.
 
 ## Target folder tree
 ```

@@ -45,7 +45,7 @@ export class PoliceForce {
 
   // Overpasses hide the player from the air.
   chopperSees(c) {
-    if (c.gone || c.falling || c.leaving || !this.sees(c.x, c.y, c.z, this.config.sight.chopper)) return false;
+    if (c.gone || c.falling || c.leaving || !this.sees(c.x, c.y, c.z, this.config.sight.chopper * (this.wanted.override.sight ?? 1))) return false;
     const { road, height } = this.world.roads.deckAt(this.target.x, this.target.z, Infinity, this.world.deck);
     return !road || height < this.target.y + 2;
   }
@@ -54,7 +54,7 @@ export class PoliceForce {
   updateSight() {
     const { sight } = this.config;
     const hunting = this.wanted.state === 'pursuit';
-    const scale = hunting ? 1 : sight.searchScale;
+    const scale = (hunting ? 1 : sight.searchScale) * (this.wanted.override.sight ?? 1);
     const cone = (yaw) => (hunting ? undefined : yaw);
     this.seen = this.choppers.some((c) => this.chopperSees(c));
     for (const o of this.officers) {

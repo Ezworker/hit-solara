@@ -60,7 +60,12 @@ export class Figure {
     set('leg_R', o.low ? -0.55 : swing * stride);
     set('shin_L', o.low ? 1.35 : stride * (0.55 + 0.55 * Math.cos(o.phase)));
     set('shin_R', o.low ? 1.5 : stride * (0.55 - 0.55 * Math.cos(o.phase)));
-    if (o.aim) {
+    if (o.handsUp) {
+      set('arm_L', -2.5);
+      set('arm_R', -2.5);
+      set('forearm_L', -0.7);
+      set('forearm_R', -0.7);
+    } else if (o.aim) {
       set('arm_L', o.low ? -1.87 : -1.52);
       set('arm_R', o.low ? -1.87 : -1.52);
       set('forearm_L', 0);

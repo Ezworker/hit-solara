@@ -14,7 +14,7 @@ export class EconomySystem {
     this.open = null; // The zone whose panel is showing.
     this.left = null; // A zone just closed. It stays quiet until the player walks out.
     this.time = 0;
-    this.stranger = () => false; // (zone) => true while its owner does not know the player yet.
+    this.closed = () => null; // (zone) => why the story keeps it shut, or null.
     this.gate = null; // Missions: (zone) => true for the shops that stay open.
     this.favor = false; // Missions: Big Lou works for free and asks no questions.
     this.onRespray = null;
@@ -43,6 +43,8 @@ export class EconomySystem {
   // '' to let the player in, a message to turn them away, or null to say nothing yet.
   refusal(zone) {
     const { vehicle } = this.player;
+    const closed = this.closed(zone);
+    if (closed) return `${zone.name}: ${closed}`;
     if (zone.kind === 'garage') {
       if (!vehicle) return 'Bring a car into the bay';
       if (vehicle.isBoat || Math.abs(vehicle.physics.speed) > 5) return null;
@@ -51,7 +53,6 @@ export class EconomySystem {
       return '';
     }
     if (vehicle || this.player.stun > 0 || this.player.frozen) return null;
-    if (this.stranger(zone)) return `${zone.name}: locked. You need to meet the owner first`;
     return this.action.wanted.state === 'pursuit' ? `${zone.name}: lose the police first` : '';
   }
 
@@ -101,8 +102,8 @@ export class EconomySystem {
   // Up to five stars wash off if nobody saw the car drive in. Six only once the police are searching.
   heatOutcome() {
     const { wanted } = this.action;
-    if (!wanted.stars) return { clears: false, text: 'New colour, fresh start.' };
-    if (this.favor) return { clears: true, text: 'Lou drops the shutter behind you. New colour, no more police.' };
+    if (!wanted.stars) return { clears: false, text: 'New color, fresh start.' };
+    if (this.favor) return { clears: true, text: 'Lou drops the shutter behind you. New color, no more police.' };
     if (!this.unseen) return { clears: false, text: 'Police saw you drive in, so your stars stay.' };
     if (wanted.stars > this.prices.garage.maxStars && wanted.state !== 'search') return { clears: false, text: 'Six stars: get out of sight first.' };
     return { clears: true, text: `Clears your ${wanted.stars} wanted star${wanted.stars > 1 ? 's' : ''}.` };
@@ -129,7 +130,7 @@ export class EconomySystem {
     return [
       {
         id: 'repair', icon: 'wrenchTool', label: 'Repair Vehicle', price: worn ? repair : undefined, disabled: !worn, tag: worn ? `${Math.round(vehicle.health)}% HEALTH` : 'NO DAMAGE',
-        text: 'Restores full health, bodywork and tyres.', verb: 'REPAIR',
+        text: 'Restores full health, bodywork and tires.', verb: 'REPAIR',
         apply: () => {
           this.vehicles.repair(vehicle);
           return 'Good as new';
