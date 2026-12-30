@@ -44,6 +44,7 @@ export class PedestrianPool {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX * perPerson[part.name]);
       mesh.frustumCulled = false;
       mesh.castShadow = part.name !== 'head' && part.name !== 'arm';
+      mesh.receiveShadow = true;
       mesh.count = 0;
       mesh.setColorAt(0, tint); // Creates the colour buffer up front.
       scene.add(mesh);
@@ -54,6 +55,7 @@ export class PedestrianPool {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
       mesh.frustumCulled = false;
       mesh.castShadow = part.name === 'torso';
+      mesh.receiveShadow = true;
       mesh.count = 0;
       scene.add(mesh);
       this.meshes[`enforcer_${part.name}`] = mesh;

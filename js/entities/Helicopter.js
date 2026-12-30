@@ -1,5 +1,6 @@
 // Police helicopter: circles its target, sweeps a spotlight, and can be shot down.
 import * as THREE from 'three';
+import { U } from '../core/SharedUniforms.js';
 
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -7,7 +8,7 @@ function lightCone() {
   // Unit cone: tip at the origin, opening down -Y to radius 1 at length 1.
   const cone = new THREE.ConeGeometry(1, 1, 20, 1, true).translate(0, -0.5, 0);
   return new THREE.Mesh(cone, new THREE.MeshBasicMaterial({
-    color: '#fff6cf', transparent: true, opacity: 0.075, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+    color: '#fff6cf', transparent: true, opacity: 0.02, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
   }));
 }
 
@@ -20,7 +21,7 @@ export class Helicopter {
     this.tailRotor = this.model.getObjectByName('tail_rotor');
     this.cone = lightCone();
     this.pool = new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
-      color: '#fff6cf', transparent: true, opacity: 0.15, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      color: '#fff6cf', transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     }));
     this.nearby = [];
     this.gone = true;
@@ -107,6 +108,8 @@ export class Helicopter {
     if (this.tailRotor) this.tailRotor.rotation.x += dt * 34;
     cone.visible = pool.visible = !this.falling && !this.leaving;
     if (!cone.visible) return;
+    cone.visible = U.uShafts.value > 0; // The beam is haze, the lit patch is not.
+    pool.material.opacity = 0.05 + 0.09 * U.uNight.value;
     const ground = this.world.getGroundHeightAt(this.spotX, this.spotZ);
     const dx = this.spotX - model.position.x;
     const dy = ground - model.position.y;

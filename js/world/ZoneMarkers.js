@@ -1,5 +1,6 @@
 // Glowing floor rings and lettered signs for shops, garages, safehouses and stores.
 import * as THREE from 'three';
+import { litSign } from '../core/SharedUniforms.js';
 
 export const ZONE_COLORS = { garage: '#ffb02e', guns: '#ff7a5c', safehouse: '#5be08a', store: '#49b8ff' };
 const VISIBLE = 120;
@@ -41,7 +42,7 @@ function signMesh({ text, x, y, z, yaw, w, h }) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), litSign(new THREE.MeshBasicMaterial({ map }), 0.85, 2));
   mesh.position.set(x, y, z);
   mesh.rotation.y = yaw;
   return mesh;
@@ -53,7 +54,7 @@ export class ZoneMarkers {
     const ring = ringGeometry();
     const glow = glowGeometry();
     const flat = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
-    const materials = Object.fromEntries(Object.entries(ZONE_COLORS).map(([kind, color]) => [kind, {
+    const materials = Object.fromEntries(Object.entries(ZONE_COLORS).map(([kind, hex]) => [kind, new THREE.Color(hex).multiplyScalar(1.6)]).map(([kind, color]) => [kind, {
       ring: new THREE.MeshBasicMaterial({ color, opacity: 0.95, ...flat }),
       glow: new THREE.MeshBasicMaterial({ color, opacity: 0.26, side: THREE.DoubleSide, vertexColors: true, ...flat }),
     }]));

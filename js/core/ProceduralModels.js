@@ -9,8 +9,15 @@ function part(material, name, build) {
   const mesh = new THREE.Mesh(w.build(), material);
   mesh.name = name;
   mesh.castShadow = true;
+  mesh.receiveShadow = true;
   return mesh;
 }
+
+// The same, in car paint.
+const glossy = (build) => (w) => {
+  w.polish();
+  build(w);
+};
 
 function pivot(name, x, y, z, ...children) {
   const node = new THREE.Group();
@@ -48,14 +55,14 @@ function car(material, spec, hub, damaged, sections, hinge) {
   const { shell, hood, bumper_F, bumper_R, lamp_L, scuffs, dents } = sections;
   const body = pivot('body', 0, 0, 0);
   if (damaged) {
-    body.add(part(material, 'shell', shell));
+    body.add(part(material, 'shell', glossy(shell)));
     const [y, z] = hinge;
-    const lid = part(material, 'hood_mesh', hood);
+    const lid = part(material, 'hood_mesh', glossy(hood));
     lid.geometry.translate(0, -y, -z);
     body.add(pivot('hood', 0, y, z, lid));
-    for (const [name, build] of Object.entries({ bumper_F, bumper_R, lamp_L, scuffs, dents })) body.add(part(material, name, build));
+    for (const [name, build] of Object.entries({ bumper_F, bumper_R, lamp_L, scuffs, dents })) body.add(part(material, name, glossy(build)));
   } else {
-    body.add(part(material, 'shell', (w) => [shell, hood, bumper_F, bumper_R, lamp_L].forEach((build) => build(w))));
+    body.add(part(material, 'shell', glossy((w) => [shell, hood, bumper_F, bumper_R, lamp_L].forEach((build) => build(w)))));
   }
   root.add(body);
   const x = spec.track / 2;
@@ -253,7 +260,7 @@ const MODELS = {
     dents: flankMarks(0.99, 0.62, '#2f2a27', [[0.2, 0.26, 1, 0.02], [-1.6, 0.22, 0.9, 0.05], [1.8, 0.3, 0.7, 0]]),
   }, [1.07, 1.02]),
 
-  speedboat: (m) => pivot('speedboat', 0, 0, 0, part(m, 'shell', (w) => {
+  speedboat: (m) => pivot('speedboat', 0, 0, 0, part(m, 'shell', glossy((w) => {
     const blue = '#1f5fae';
     const white = '#f1f3f4';
     // Hull: straight stern section, then two sections narrowing to the bow.
@@ -276,7 +283,7 @@ const MODELS = {
     w.box(0, 0.4, -1.75, 1.6, 0.3, 0.5, '#e9e4d8');
     w.box(0, 0.4, 0.62, 1.75, 0.5, 0.08, '#5d7f96', { taper: 0.86 });
     for (const x of [-0.86, 0.86]) w.box(x, 0.4, 0.2, 0.05, 0.36, 0.86, '#5d7f96');
-  })),
+  }))),
 
   // Heavy tractor unit with a fixed armoured trailer, so it drives as one long vehicle.
   semi_truck: (m, specs, { paint = '#8d2f27', damaged }) => car(m, specs.semi_truck, '#9aa1a8', damaged, {
@@ -516,7 +523,7 @@ const MODELS = {
   }),
 
   // A twin-engine island hopper, nose toward +Z.
-  plane: (m) => part(m, 'plane', (w) => {
+  plane: (m) => part(m, 'plane', glossy((w) => {
     w.box(0, 0, 0, 1.7, 1.8, 8.6, '#eef1f2', { taper: 0.8 });
     w.box(0, 0.2, 4.9, 1.2, 1.2, 1.6, '#dfe4e6', { taper: 0.7 });
     w.box(0, 1.1, 3.6, 1.45, 0.5, 1, GLASS);
@@ -528,7 +535,7 @@ const MODELS = {
     }
     w.box(0, 1.5, -4.2, 0.2, 2.2, 1.5, '#e0662c');
     w.box(0, 1.6, -4.3, 4.6, 0.14, 1.1, '#dfe4e6');
-  }),
+  })),
 
   watch_tray: (m) => part(m, 'watch_tray', (w) => {
     w.box(0, 0, 0, 0.8, 0.07, 0.44, '#1d2230');
@@ -666,7 +673,7 @@ const MODELS = {
   helicopter: (m) => {
     const navy = '#1b2c4c';
     const root = new THREE.Group();
-    root.add(part(m, 'shell', (w) => {
+    root.add(part(m, 'shell', glossy((w) => {
       w.box(0, 0.5, 0.6, 2, 1.7, 3.4, navy, { taper: 0.8, taperZ: 0.75, bottom: true });
       w.box(0, 0.9, 1.9, 1.7, 1, 1.2, GLASS, { taper: 0.7, taperZ: 0.6, bottom: true });
       w.box(0, 1.3, -3, 0.5, 0.5, 5, navy, { taper: 0.8, bottom: true });
@@ -678,7 +685,7 @@ const MODELS = {
       }
       w.box(0, 2.1, 0.2, 0.3, 0.5, 0.3, '#2b2e33');
       w.box(0, 0.2, 2, 0.5, 0.4, 0.5, '#fff3c4', { bottom: true });
-    }));
+    })));
     root.add(pivot('main_rotor', 0, 2.62, 0.2, part(m, 'blades', (w) => {
       w.box(0, 0, 0, 0.22, 0.05, 9.4, '#23262b', { bottom: true });
       w.box(0, 0, 0, 9.4, 0.05, 0.22, '#23262b', { bottom: true });

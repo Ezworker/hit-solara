@@ -19,8 +19,17 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 - Chunks use 3 LOD tiers. Outside the bubble, nothing is simulated, animated or rendered at full detail.
 - Traffic, NPCs, props and effects are pooled and bubble-scoped. Dispose geometry, materials and textures on unload.
 - Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 1.5.
-- Pool caps, draw distance, pixel ratio and shadows per quality level live in `data/graphics.json` (Low/Med/High in the SET menu).
+- Pool caps, draw distance, pixel ratio, shadow size and every picture effect per quality level live in `data/graphics.json` (Low/Med/High in the SET menu).
 - Breakable props are baked into one mesh per chunk. Add new ones in `data/props.json`, never as separate meshes.
+
+## Picture: light, sky, water, post-processing
+- `js/core/LightingSystem.js` owns the clock, sun and moon, sky fill, haze, exposure and the environment map. All colours and strengths by hour are in `data/atmosphere.json`. Missions only call `environment.setMood(name)`.
+- `js/core/SharedUniforms.js` holds the uniforms every shader shares, and replaces three.js's fog. `scene.fog.near` is the haze density and `far` the draw distance.
+- `js/core/Surfaces.js` holds the shared materials. A colour's gloss, metal and glow come from the `FINISHES` table there, keyed by the hex used in the model. Give a new lamp, neon trim or chrome part a listed colour, or add its colour to the table.
+- Only light a surface emits may bloom. Opaque shaders write that share to alpha. Unlit effects that should bloom use colours brighter than 1.
+- `js/core/RenderPipeline.js` draws the frame. Low draws straight to the screen, Med and High go through `EffectComposer`. Anything that must be seen on Low cannot depend on post-processing.
+- `js/world/GroundEffects.js` draws contact shadows and vehicle lights for moving things. `ChunkBuilder` bakes contact patches and street-lamp light for fixed things.
+- Check a new look at Noon, Golden Hour and Night, on Low and High. Shadow type must stay `PCFShadowMap`: three.js 0.188 removed `PCFSoftShadowMap` and logs a warning.
 
 ## Input and debugging
 - Landscape touch controls come first; every action also has a keyboard/mouse fallback.
@@ -103,6 +112,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - When a line's text changes, delete its `.mp3`, because existing clips are skipped.
 
 ## Planned systems (build only in their phase)
+- Phase 7B: building and vehicle geometry. Phase 7C: UI screens.
 - Android APK packaging.
 
 ## Target folder tree

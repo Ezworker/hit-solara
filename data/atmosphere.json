@@ -1,0 +1,33 @@
+{
+  "about": "Light, sky, water and picture grade by hour. Everything between two frames is blended. sunPower is the sun by day and the moon by night.",
+  "start": 15.5,
+  "minutesPerDay": 24,
+  "nightSpeed": 2.2,
+  "sunrise": 5.6,
+  "sunset": 19.4,
+  "moonFrom": 19.7,
+  "peak": 62,
+  "moon": [-0.45, 0.72, -0.52],
+  "presets": { "golden": 18.35, "noon": 12.5, "night": 22 },
+  "moods": { "sunset": 18.6 },
+  "frames": [
+    { "hour": 4.5, "zenith": "#0a1638", "horizon": "#245a72", "glow": "#0c2a3c", "cloud": "#1c3350", "sun": "#c3d4ff", "skyFill": "#93a9d4", "groundFill": "#6b6f84", "rim": "#6fb6ff", "shallow": "#1a6a7c", "deep": "#0f3050", "tintLow": "#b4dcec", "tintHigh": "#fff0dc",
+      "sunPower": 1.0, "fill": 1.35, "rimPower": 0.5, "exposure": 1.3, "env": 1.25, "haze": 0.0018, "night": 1, "unlit": 0.3, "bloom": 0.42, "threshold": 0.85, "saturation": 1.06, "contrast": 1.08, "shafts": 0 },
+    { "hour": 6.1, "zenith": "#4c74b8", "horizon": "#f3bd9b", "glow": "#f0935e", "cloud": "#ffd9c4", "sun": "#ffc08a", "skyFill": "#d3d2e4", "groundFill": "#a88f78", "rim": "#ffcf9e", "shallow": "#4fb0b4", "deep": "#1d5277", "tintLow": "#c0dcea", "tintHigh": "#ffe9cf",
+      "sunPower": 2.8, "fill": 1.0, "rimPower": 0.5, "exposure": 1.12, "env": 0.85, "haze": 0.0016, "night": 0.2, "unlit": 0.75, "bloom": 0.4, "threshold": 1.1, "saturation": 1.06, "contrast": 1.08, "shafts": 0.5 },
+    { "hour": 8.5, "zenith": "#3a7bd0", "horizon": "#cde3ec", "glow": "#ffdcae", "cloud": "#ffffff", "sun": "#ffe9c8", "skyFill": "#eceae6", "groundFill": "#b3a48a", "rim": "#fff0d8", "shallow": "#3fc4c0", "deep": "#17668f", "tintLow": "#d8ebf2", "tintHigh": "#fff6e6",
+      "sunPower": 3.7, "fill": 0.95, "rimPower": 0.25, "exposure": 1.02, "env": 0.6, "haze": 0.0009, "night": 0, "unlit": 1, "bloom": 0.3, "threshold": 1.4, "saturation": 1.06, "contrast": 1.07, "shafts": 0 },
+    { "hour": 12.5, "zenith": "#2a6fcb", "horizon": "#b9dff0", "glow": "#fff0cf", "cloud": "#ffffff", "sun": "#fff0d6", "skyFill": "#f0ebe2", "groundFill": "#bfae90", "rim": "#ffffff", "shallow": "#36cbc6", "deep": "#125f92", "tintLow": "#dcedf4", "tintHigh": "#fff9ec",
+      "sunPower": 4.1, "fill": 0.95, "rimPower": 0.2, "exposure": 1.0, "env": 0.55, "haze": 0.0006, "night": 0, "unlit": 1, "bloom": 0.28, "threshold": 1.5, "saturation": 1.12, "contrast": 1.07, "shafts": 0 },
+    { "hour": 16.3, "zenith": "#3c74c4", "horizon": "#ead9c2", "glow": "#ffcf94", "cloud": "#fff4e6", "sun": "#ffd9a0", "skyFill": "#eee4da", "groundFill": "#bda282", "rim": "#ffe4b8", "shallow": "#3dbcbc", "deep": "#18588a", "tintLow": "#d0e4ef", "tintHigh": "#fff0d6",
+      "sunPower": 3.9, "fill": 0.95, "rimPower": 0.35, "exposure": 1.0, "env": 0.6, "haze": 0.0009, "night": 0, "unlit": 1, "bloom": 0.32, "threshold": 1.4, "saturation": 1.12, "contrast": 1.07, "shafts": 0.25 },
+    { "hour": 18.2, "zenith": "#5a6cb6", "horizon": "#ff9c66", "glow": "#ff7a3c", "cloud": "#ffb09a", "sun": "#ffa860", "skyFill": "#f2d6c4", "groundFill": "#c79a78", "rim": "#ffb066", "shallow": "#4f9fa8", "deep": "#2a4a80", "tintLow": "#bcd4ea", "tintHigh": "#ffe2bd",
+      "sunPower": 4.2, "fill": 1.0, "rimPower": 0.95, "exposure": 1.0, "env": 0.78, "haze": 0.0015, "night": 0.35, "unlit": 0.85, "bloom": 0.42, "threshold": 1.1, "saturation": 1.1, "contrast": 1.07, "shafts": 1 },
+    { "hour": 19.2, "zenith": "#38337f", "horizon": "#ee6a86", "glow": "#ff5a48", "cloud": "#e07a9c", "sun": "#ff8060", "skyFill": "#d0a8c4", "groundFill": "#a07c80", "rim": "#ff8fa8", "shallow": "#3a7f98", "deep": "#28346c", "tintLow": "#b0d0ea", "tintHigh": "#ffd9c8",
+      "sunPower": 1.5, "fill": 1.15, "rimPower": 0.85, "exposure": 1.15, "env": 0.9, "haze": 0.0018, "night": 0.75, "unlit": 0.6, "bloom": 0.5, "threshold": 0.9, "saturation": 1.13, "contrast": 1.08, "shafts": 0.6 },
+    { "hour": 19.7, "zenith": "#201f58", "horizon": "#8c4a86", "glow": "#7a2c50", "cloud": "#6b4678", "sun": "#b8a8ff", "skyFill": "#a5a6d2", "groundFill": "#7c7488", "rim": "#a88cff", "shallow": "#2a6a84", "deep": "#18244e", "tintLow": "#b0d6ea", "tintHigh": "#ffe4d6",
+      "sunPower": 0.35, "fill": 1.35, "rimPower": 0.6, "exposure": 1.25, "env": 1.1, "haze": 0.0018, "night": 0.92, "unlit": 0.42, "bloom": 0.55, "threshold": 0.95, "saturation": 1.13, "contrast": 1.08, "shafts": 0.1 },
+    { "hour": 21, "zenith": "#0a1638", "horizon": "#28607a", "glow": "#0c2a3c", "cloud": "#1f3a58", "sun": "#c3d4ff", "skyFill": "#93a9d4", "groundFill": "#6b6f84", "rim": "#6fb6ff", "shallow": "#1a6a7c", "deep": "#0f3050", "tintLow": "#b4dcec", "tintHigh": "#fff0dc",
+      "sunPower": 1.0, "fill": 1.35, "rimPower": 0.5, "exposure": 1.3, "env": 1.25, "haze": 0.0016, "night": 1, "unlit": 0.3, "bloom": 0.42, "threshold": 0.85, "saturation": 1.06, "contrast": 1.08, "shafts": 0 }
+  ]
+}

@@ -8,7 +8,8 @@ const VISIBLE = 380;
 export class Beacons {
   constructor(scene, world) {
     this.world = world;
-    const flat = { color: GOLD, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
+    const bright = new THREE.Color(GOLD).multiplyScalar(2); // Bright enough to bloom.
+    const flat = { color: bright, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false };
     const ring = ringGeometry();
     const glow = glowGeometry();
     const materials = [

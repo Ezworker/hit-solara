@@ -1,7 +1,7 @@
 // Joins several placed geometries into one. Returns the vertex range of each source too.
 import * as THREE from 'three';
 
-const NAMES = ['position', 'normal', 'color', 'uv'];
+const NAMES = ['position', 'normal', 'color', 'uv', 'finish'];
 const v = new THREE.Vector3();
 const normalMatrix = new THREE.Matrix3();
 

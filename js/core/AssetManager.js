@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometry } from './mergeGeometry.js';
 import { buildProcedural, MODEL_NAMES } from './ProceduralModels.js';
+import { contactSpot, createMaterials, lampShapes } from './Surfaces.js';
 
 function facadeTexture() {
   const tile = document.createElement('canvas');
@@ -25,12 +26,11 @@ export class AssetManager {
     this.templates = new Map();
     this.merged = new Map();
     // Shared by every chunk and model, so never dispose these on unload.
-    this.materials = {
-      ground: new THREE.MeshLambertMaterial({ vertexColors: true }),
-      solid: new THREE.MeshLambertMaterial({ vertexColors: true, map: facadeTexture() }),
-      model: new THREE.MeshLambertMaterial({ vertexColors: true }),
-      charred: new THREE.MeshLambertMaterial({ vertexColors: true, color: '#6b5a4e' }),
-    };
+    this.materials = createMaterials(facadeTexture());
+    // Baked in beside props: the light of a street lamp, and the dark spot where something stands.
+    const lamp = lampShapes();
+    this.lampLight = [{ geometry: lamp.shaft, material: this.materials.shaft }, { geometry: lamp.pool, material: this.materials.pool }];
+    this.contactSpot = { geometry: contactSpot(), material: this.materials.contact };
   }
 
   async load(available) {

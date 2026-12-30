@@ -7,7 +7,8 @@ const MAX_PEOPLE = 40;
 const REACH = 90;
 const colors = Object.fromEntries(Object.entries(COLORS).map(([k, v]) => [k, new THREE.Color(v)]));
 
-const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, fog: false });
+// Brighter than anything daylight paints, so it blooms.
+const glow = (color, opacity) => new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2.2), transparent: true, opacity, depthTest: false, depthWrite: false, fog: false });
 
 export class FocusMode {
   // isHostile(person) decides who is painted red.

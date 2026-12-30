@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GeometryWriter } from '../core/GeometryWriter.js';
 import { makeBox } from '../core/Collision.js';
 import { mergeGeometry } from '../core/mergeGeometry.js';
+import { contactSkirts } from '../core/Surfaces.js';
 import { RoadNetwork } from './RoadNetwork.js';
 
 const RAIL_HEIGHT = 0.95;
@@ -38,7 +39,7 @@ export class ChunkBuilder {
     for (const seg of segments) this.addRoad(ground, solids, colliders, seg, full);
     for (const b of data.blocks) {
       if (!full && b.w * b.h < 12) continue;
-      solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, { windows: b.windows && full, bottom: full && b.y > 0 });
+      solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, { windows: b.windows, bottom: full && b.y > 0 });
       if (!full) continue;
       if (b.solid) colliders.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y - 1, b.y + b.h));
       else if (b.w > 4 && b.d > 4 && b.h > 2.5) { // Upper storeys only matter to the camera.
@@ -63,7 +64,10 @@ export class ChunkBuilder {
       group.add(mesh);
       owned.push(mesh.geometry);
     }
-    if (full) this.addProps(group, owned, colliders, data.props);
+    if (full) {
+      this.addContacts(group, owned, data);
+      this.addProps(group, owned, colliders, data.props);
+    }
     group.traverse((o) => { o.matrixAutoUpdate = false; });
     return { group, colliders, dispose: () => owned.forEach((o) => o.dispose()) };
   }
@@ -200,6 +204,29 @@ export class ChunkBuilder {
     }
   }
 
+  // Soft dark patches where walls, trees and trunks meet the ground. They stand in for shadows on Low.
+  addContacts(group, owned, { blocks, props }) {
+    const { contactSpot, materials } = this.assets;
+    const items = props.filter((p) => !this.propSpecs[p.type].breakable).map((p) => ({ geometry: contactSpot.geometry, matrix: this.contactMatrix(p) }));
+    const walls = blocks.filter((b) => b.solid && b.y < 0.3 && Math.max(b.w, b.d) > 0.6);
+    if (walls.length) items.push({ geometry: contactSkirts(walls), matrix: new THREE.Matrix4() });
+    if (!items.length) return;
+    const { geometry } = mergeGeometry(items);
+    const mesh = new THREE.Mesh(geometry, materials.contact);
+    mesh.renderOrder = -2;
+    group.add(mesh);
+    owned.push(geometry);
+  }
+
+  contactMatrix(p) {
+    const { half, contact = 1 } = this.propSpecs[p.type];
+    dummy.position.set(p.x, p.y, p.z);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set((half[0] + 0.35) * contact * p.scale, 1, (half[1] + 0.35) * contact * p.scale);
+    dummy.updateMatrix();
+    return dummy.matrix.clone();
+  }
+
   addTreeSilhouettes(solids, props) {
     for (const p of props) {
       if (p.type === 'tree') solids.box(p.x, p.y + 1.6, p.z, 3.4 * p.scale, 4 * p.scale, 3.4 * p.scale, '#506f37', { taper: 0.6 });
@@ -236,6 +263,7 @@ export class ChunkBuilder {
         const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
         list.forEach((p, i) => mesh.setMatrixAt(i, this.propMatrix(p, part)));
         mesh.castShadow = true;
+        mesh.receiveShadow = true;
         mesh.computeBoundingSphere();
         group.add(mesh);
         owned.push(mesh); // Frees the instance buffer. Geometry stays shared.
@@ -244,12 +272,16 @@ export class ChunkBuilder {
     this.addBreakables(group, owned, breakables);
   }
 
-  propMatrix(p, part) {
+  placeMatrix(p) {
     dummy.position.set(p.x, p.y, p.z);
     dummy.rotation.set(0, p.yaw, 0);
     dummy.scale.setScalar(p.scale);
     dummy.updateMatrix();
-    return matrix.multiplyMatrices(dummy.matrix, part.matrix);
+    return dummy.matrix.clone();
+  }
+
+  propMatrix(p, part) {
+    return matrix.multiplyMatrices(this.placeMatrix(p), part.matrix);
   }
 
   // Sets box.prop = { type, x, y, z, yaw, scale, slow, hide() } on every breakable collider.
@@ -273,11 +305,21 @@ export class ChunkBuilder {
         if (!byMaterial.has(part.material)) byMaterial.set(part.material, []);
         byMaterial.get(part.material).push({ geometry: part.geometry, matrix: this.propMatrix(p, part).clone(), ranges });
       }
+      // Its light and its dark spot go when it is knocked over.
+      const { contactSpot, lampLight } = this.assets;
+      const extras = [{ ...contactSpot, matrix: this.contactMatrix(p) }];
+      if (spec.light) for (const part of lampLight) extras.push({ ...part, matrix: this.placeMatrix(p) });
+      for (const { geometry, material, matrix: at } of extras) {
+        if (!byMaterial.has(material)) byMaterial.set(material, []);
+        byMaterial.get(material).push({ geometry, matrix: at, ranges });
+      }
     }
     for (const [material, items] of byMaterial) {
       const { geometry, ranges } = mergeGeometry(items);
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.castShadow = true;
+      mesh.castShadow = !material.transparent;
+      mesh.receiveShadow = mesh.castShadow;
+      if (material.transparent) mesh.renderOrder = -1;
       group.add(mesh);
       owned.push(geometry);
       ranges.forEach((range, i) => items[i].ranges.push({ mesh, ...range }));

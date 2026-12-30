@@ -8,7 +8,8 @@ import { STATUS_MARKUP, StatusHud } from './StatusHud.js';
 import { TutorialHints } from './TutorialHints.js';
 import { WeaponWheel } from './WeaponWheel.js';
 
-const KEYS = { steer: 'hitSolara.steerMode', quality: 'hitSolara.graphics', banner: 'hitSolara.bannerPosition', hints: 'hitSolara.hints' };
+const KEYS = { steer: 'hitSolara.steerMode', quality: 'hitSolara.graphics', banner: 'hitSolara.bannerPosition', hints: 'hitSolara.hints', time: 'hitSolara.timeOfDay', haze: 'hitSolara.haze', bloom: 'hitSolara.bloom' };
+const TIMES = { dynamic: 'Dynamic', golden: 'Golden Hour', noon: 'Noon', night: 'Night' };
 
 const pad = (id, icon, label, classes = 'round') => `<button id="btn-${id}" class="pad glass ${classes}" type="button" aria-label="${label}">${ICONS[icon]}<small>${label}</small></button>`;
 
@@ -62,6 +63,9 @@ const MARKUP = `
     <div class="row"><button type="button" data-steer="buttons">L/R Buttons</button><button type="button" data-steer="stick">Steer Joystick</button></div>
     <strong>Graphics</strong>
     <div id="qualities" class="row"></div>
+    <div class="row"><button type="button" data-switch="haze">Fog &amp; Haze: <b></b></button><button type="button" data-switch="bloom">Bloom: <b></b></button></div>
+    <strong>Time of Day</strong>
+    <div class="row times">${Object.entries(TIMES).map(([id, name]) => `<button type="button" data-time="${id}">${name}</button>`).join('')}</div>
     <strong>Subtitles and banners</strong>
     <div class="row"><button type="button" data-banner="bottom">Bottom</button><button type="button" data-banner="top">Top</button></div>
     <strong>Tutorial hints</strong>
@@ -101,7 +105,7 @@ function save(key, value) {
 
 export class HUDController extends StatusHud {
   // devActions, devJumps and devMissions: { label: handler } for the DEV menu.
-  constructor(root, input, { districts, graphics, slots, crew, devActions, devJumps, devMissions, onTeleport, onQuality, onMessage }) {
+  constructor(root, input, { districts, graphics, slots, crew, devActions, devJumps, devMissions, onTeleport, onQuality, onLook, onMessage }) {
     root.innerHTML = MARKUP;
     super(root);
     this.root = root;
@@ -167,22 +171,34 @@ export class HUDController extends StatusHud {
     for (const b of root.querySelectorAll('[data-banner]')) b.addEventListener('click', () => this.choose('banner', b.dataset.banner));
     for (const b of root.querySelectorAll('[data-hints]')) b.addEventListener('click', () => this.choose('hints', b.dataset.hints));
 
+    for (const b of root.querySelectorAll('[data-time]')) b.addEventListener('click', () => this.choose('time', b.dataset.time));
+    for (const b of root.querySelectorAll('[data-switch]')) b.addEventListener('click', () => this.choose(b.dataset.switch, root.dataset[b.dataset.switch] === 'on' ? 'off' : 'on'));
+
+    this.onLook = onLook;
     this.onQuality = (level) => onQuality(graphics.levels[level]);
     const saved = load(KEYS.quality);
     this.choose('quality', graphics.levels[saved] ? saved : graphics.default);
     this.choose('steer', load(KEYS.steer) === 'stick' ? 'stick' : 'buttons');
     this.choose('banner', load(KEYS.banner) === 'top' ? 'top' : 'bottom');
     this.choose('hints', load(KEYS.hints) === 'off' ? 'off' : 'on');
+    this.choose('time', Object.hasOwn(TIMES, load(KEYS.time) ?? '') ? load(KEYS.time) : 'dynamic');
+    for (const key of ['haze', 'bloom']) this.choose(key, load(KEYS[key]) === 'off' ? 'off' : 'on');
     this.setDriving(null);
   }
 
-  // Applies and remembers one setting: 'steer', 'quality', 'banner' or 'hints'.
+  // Applies and remembers one setting: any key of KEYS.
   choose(setting, value) {
     this.input.clear();
     for (const b of this.root.querySelectorAll(`button[data-${setting}]`)) b.setAttribute('aria-pressed', String(b.dataset[setting] === value));
     this.root.dataset[setting] = value;
     save(KEYS[setting], value);
     if (setting === 'quality') this.onQuality(value);
+    if (['time', 'haze', 'bloom'].includes(setting)) this.onLook(setting, value);
+    const toggle = this.root.querySelector(`[data-switch="${setting}"]`);
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', String(value === 'on'));
+      toggle.lastElementChild.textContent = value === 'on' ? 'On' : 'Off';
+    }
     if (setting === 'hints') this.hints.setEnabled(value === 'on');
   }
 

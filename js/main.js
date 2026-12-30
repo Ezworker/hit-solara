@@ -6,16 +6,16 @@ installErrorConsole();
 const THREE = await import('three');
 const [
   { AssetManager }, { BubbleLoader }, { ColliderGrid }, { InputManager },
-  { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { createEnvironment },
+  { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { LightingSystem },
   { VehicleManager }, { PlayerController }, { CameraRig }, { HUDController },
   { City }, { unlockAudio, getState }, { ActionLayer }, { Minimap },
-  { Sandbox }, { MissionEngine },
+  { Sandbox }, { MissionEngine }, { RenderPipeline }, { createWater, WaterMirror }, { GroundEffects }, { setReflections },
 ] = await Promise.all([
   import('./core/AssetManager.js'), import('./core/BubbleLoader.js'), import('./core/Collision.js'), import('./core/InputManager.js'),
-  import('./world/WorldMap.js'), import('./world/ChunkBuilder.js'), import('./world/BoundarySystem.js'), import('./world/Environment.js'),
+  import('./world/WorldMap.js'), import('./world/ChunkBuilder.js'), import('./world/BoundarySystem.js'), import('./core/LightingSystem.js'),
   import('./entities/VehicleManager.js'), import('./entities/PlayerController.js'), import('./entities/CameraRig.js'), import('./ui/HUDController.js'),
   import('./gameplay/City.js'), import('./core/Sfx.js'), import('./gameplay/ActionLayer.js'), import('./ui/Minimap.js'),
-  import('./gameplay/Sandbox.js'), import('./gameplay/MissionEngine.js'),
+  import('./gameplay/Sandbox.js'), import('./gameplay/MissionEngine.js'), import('./core/RenderPipeline.js'), import('./world/Water.js'), import('./world/GroundEffects.js'), import('./core/Surfaces.js'),
 ]);
 
 async function loadJson(name) {
@@ -23,8 +23,8 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story1, story2, story3, audio, crewData, economy, missions, unlocks, heists] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'dialogue_ch2', 'dialogue_ch3', 'audio', 'crew', 'economy', 'missions', 'unlocks', 'heists'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story1, story2, story3, audio, crewData, economy, missions, unlocks, heists, atmosphere] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'dialogue_ch2', 'dialogue_ch3', 'audio', 'crew', 'economy', 'missions', 'unlocks', 'heists', 'atmosphere'].map(loadJson));
 
 // Story lines name their speaker by id, so voice files can be generated per character.
 const lines = [...dialogue.lines, ...[story1, story2, story3].flatMap(({ lines: list, speakers }) => (
@@ -40,24 +40,17 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.shadowMap.enabled = true;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, 1, 0.3, 700);
-const environment = createEnvironment(scene, worldData);
+const environment = new LightingSystem(renderer, scene, camera, atmosphere);
 let quality = graphics.levels[graphics.default];
-
-function resize() {
-  const { clientWidth: width, clientHeight: height } = canvas;
-  if (!width || !height) return;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize);
-resize();
 
 // --- World and systems --------------------------------------------------------
 const assets = new AssetManager(vehicleSpecs);
 await assets.load(models.available);
 const world = new WorldMap(worldData, propSpecs);
+const water = createWater(world);
+scene.add(water);
+const pipeline = new RenderPipeline(renderer, scene, camera, environment, new WaterMirror(water, world));
+window.addEventListener('resize', () => pipeline.resize());
 const colliders = new ColliderGrid();
 const bubble = new BubbleLoader(scene, new ChunkBuilder(world, assets, propSpecs), colliders, worldData.bubble, worldData.chunkSize);
 const boundary = new BoundarySystem(scene, assets, world, colliders);
@@ -66,12 +59,13 @@ const player = new PlayerController(scene, assets, world, colliders, vehicles);
 const rig = new CameraRig(camera, world, colliders);
 const input = new InputManager(canvas);
 const city = new City({ scene, assets, world, bubble, colliders, vehicles, population });
+const ground = new GroundEffects({ scene, assets, world, vehicles, player, city });
 let action = null; // Created below, once the HUD exists.
 let sandbox = null;
 let engine = null;
 const hud = new HUDController(document.getElementById('hud'), input, {
   districts: world.districts, graphics, slots: weapons.slots, crew: crewData.order.map((id) => ({ id, label: crewData.members[id].short })),
-  onTeleport: teleport, onQuality: setQuality, onMessage: flash,
+  onTeleport: teleport, onQuality: setQuality, onLook: setLook, onMessage: flash,
   devActions: {
     '+1 Star': () => { const { wanted } = action; wanted.setStars(Math.min(6, wanted.stars + 1), body().x, body().z); },
     'Clear stars': () => action.wanted.setStars(0),
@@ -129,9 +123,17 @@ function setQuality(level) {
   quality = level;
   bubble.setFar(level.far);
   environment.setQuality(level);
+  setReflections(assets.materials, level.fullEnv);
   city.setQuality(level);
   if (action) action.police.cap = level.police;
-  resize();
+  pipeline.setQuality(level);
+}
+
+// The other picture settings: 'time', 'haze' and 'bloom'.
+function setLook(setting, value) {
+  if (setting === 'time') environment.setTime(value);
+  else if (setting === 'haze') environment.setHaze(value === 'on');
+  else pipeline.setBloom(value === 'on');
 }
 
 function body() {
@@ -371,6 +373,8 @@ renderer.setAnimationLoop((now) => {
   action.render(alpha, dt * action.timeScale);
   sandbox.render(now / 1000);
   engine.render(now / 1000);
+  ground.render(alpha, dt * action.timeScale, camera, canvas.height);
+  environment.update(dt * action.timeScale, dt);
   if (away) environment.follow(away.x, away.z);
   else environment.follow(target.x, target.z);
 
@@ -386,7 +390,7 @@ renderer.setAnimationLoop((now) => {
     if (!engine.running) hud.showDistrict(here.name);
   }
 
-  renderer.render(scene, camera);
+  pipeline.render(dt, action.focus.active);
 
   frames++;
   if (now - fpsStart >= 500) {

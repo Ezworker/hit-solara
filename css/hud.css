@@ -789,6 +789,7 @@ button {
 #dev-panel button { min-width: 0; padding: 0 3px; font-size: 11px; line-height: 1.15; }
 .menu .row { display: flex; gap: 6px; }
 .menu .row button { flex: 1; }
+.menu .times button { padding: 0 4px; font-size: 12px; line-height: 1.1; }
 
 /* Small phones */
 @media (max-width: 700px), (max-height: 345px) {

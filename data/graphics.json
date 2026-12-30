@@ -1,8 +1,8 @@
 {
   "default": "med",
   "levels": {
-    "low":  { "label": "Low",  "traffic": 10, "pedestrians": 10, "police": 5, "far": 260, "pixelRatio": 1,    "shadows": false },
-    "med":  { "label": "Med",  "traffic": 20, "pedestrians": 18, "police": 7, "far": 340, "pixelRatio": 1.25, "shadows": true },
-    "high": { "label": "High", "traffic": 28, "pedestrians": 26, "police": 9, "far": 420, "pixelRatio": 1.5,  "shadows": true }
+    "low":  { "label": "Low",  "traffic": 10, "pedestrians": 10, "police": 5, "far": 260, "pixelRatio": 1,    "shadows": 0,    "post": false, "samples": 0, "bloomScale": 0,   "ao": false, "shafts": 0,  "reflections": 0,   "fullEnv": false },
+    "med":  { "label": "Med",  "traffic": 20, "pedestrians": 18, "police": 7, "far": 340, "pixelRatio": 1.25, "shadows": 1024, "post": true,  "samples": 2, "bloomScale": 0.5, "ao": false, "shafts": 6,  "reflections": 0,   "fullEnv": false },
+    "high": { "label": "High", "traffic": 28, "pedestrians": 26, "police": 9, "far": 420, "pixelRatio": 1.5,  "shadows": 2048, "post": true,  "samples": 4, "bloomScale": 1,   "ao": true,  "shafts": 12, "reflections": 0.5, "fullEnv": true }
   }
 }
