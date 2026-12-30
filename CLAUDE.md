@@ -1,0 +1,76 @@
+# Hit Solara: Project Rules
+
+Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later packaged as an Android APK.
+
+## Stack
+- Vanilla HTML5, CSS and JavaScript ES modules, plus Three.js from the CDN importmap in `index.html` (version pinned there).
+- No bundler, npm install, transpiler or build step. What is committed is what runs.
+- Relative paths only: `./data/...`, `./assets/...`, `./js/...`. Never a leading `/` (it breaks on Pages project URLs and in the APK).
+- `fetch()` and asset URLs resolve from `index.html`; `import` paths resolve from the importing file.
+- Paths are case-sensitive on Pages. Match file names exactly.
+
+## Greybox first
+- Every entity requests its mesh through `js/core/AssetManager.js`. Nothing else loads or builds entity models.
+- AssetManager uses `./assets/models/<name>.glb` if present, otherwise a lightweight procedural Three.js fallback.
+- Build the procedural fallback first. The game must be fully playable with zero `.glb` files.
+
+## Performance: the active bubble
+- The world is split into 100m x 100m chunks (1 unit = 1 metre), streamed inside a 160m radius around the player.
+- Chunks use 3 LOD tiers. Outside the bubble, nothing is simulated, animated or rendered at full detail.
+- Traffic, NPCs, props and effects are pooled and bubble-scoped. Dispose geometry, materials and textures on unload.
+- Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 2.
+
+## Input and debugging
+- Landscape touch controls come first; every action also has a keyboard/mouse fallback.
+- HUD swaps automatically between on-foot and driving layouts. Steering is switchable: buttons or joystick.
+- Respect safe-area insets. Touch targets are at least 44px.
+- **The on-screen Error Console (ERR button, `js/ui/ErrorConsole.js`) is permanent.** Never remove, hide or bypass it, and never swallow errors silently.
+- `js/main.js` statically imports only the Error Console. Load everything else with dynamic `import()` after it is installed, so load and syntax failures show on screen.
+
+## World: Solara Coast
+- Island districts: Driftwood Key, Coral Strip, Bayview Core, Port Solara. West riverside town: Riverbend.
+- Connected by Highway 101 and the Solara River.
+- Hard boundaries: closed north Hwy 101 bridge, ocean perimeter engine-kill, airspace ceiling.
+
+## Playable trio
+Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
+
+## UI
+- Translucent dark glass: dark tinted panels, blur, thin light borders, rounded corners.
+- Mission text and subtitles have a player setting: top or bottom of the screen.
+- HUD is DOM/CSS over the canvas and must not block touches outside its own controls.
+
+## Planned systems (build only in their phase)
+- Third-person player; raycast/OBB vehicles with 4-tier damage; pooled traffic and NPCs.
+- Focus Mode (Eye toggle: slow-mo and highlights); 1-6 star wanted system and Police Radio.
+- 3-chapter campaign: Prologue, 16 missions, 3 heists. Offline pre-generated Edge-TTS voices.
+
+## Target folder tree
+```
+hit-solara/
+├── index.html          # viewport, importmap, canvas, HUD markup
+├── CLAUDE.md
+├── css/                # HUD and page styles
+├── js/
+│   ├── main.js         # entry point
+│   ├── core/           # engine services: AssetManager, loop, input, save
+│   ├── world/          # chunks, LOD, districts, roads, water, boundaries
+│   ├── entities/       # player, vehicles, NPCs, traffic
+│   ├── gameplay/       # missions, wanted, Focus Mode, character switching
+│   └── ui/             # HUD, touch controls, menus, ErrorConsole
+├── data/               # JSON: map, missions, dialogue, tuning
+├── assets/
+│   ├── models/         # optional .glb overrides
+│   ├── textures/
+│   └── audio/
+│       ├── voices/     # offline Edge-TTS output
+│       └── sfx/
+└── tools/              # offline dev scripts, never loaded by the game
+```
+
+## Code discipline
+- Build only the requested phase. No speculative systems or placeholder modules.
+- Keep modules small, with one responsibility each. Put tuning values and content in `data/`, not in code.
+- Never rewrite or reformat files the task does not touch. Keep diffs tightly scoped.
+- Delete a folder's `.gitkeep` when it gets its first real file.
+- Before finishing: serve locally (`python3 -m http.server`), load the page, and confirm the Error Console is empty.
