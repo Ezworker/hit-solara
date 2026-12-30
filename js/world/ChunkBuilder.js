@@ -1,0 +1,222 @@
+// Builds the meshes and colliders for one 100 m chunk at a given detail tier.
+// Tier 0: full detail with colliders. Tier 1: merged silhouettes only.
+import * as THREE from 'three';
+import { GeometryWriter } from '../core/GeometryWriter.js';
+import { makeBox } from '../core/Collision.js';
+
+const PROP_RADIUS = { tree: 0.3, palm: 0.25, pole: 0.18 };
+const PROP_HEIGHT = { tree: 5, palm: 7, pole: 8.6 };
+const RAIL_HEIGHT = 0.95;
+const dummy = new THREE.Object3D();
+const matrix = new THREE.Matrix4();
+
+export class ChunkBuilder {
+  constructor(world, assets) {
+    this.world = world;
+    this.assets = assets;
+    this.size = world.data.chunkSize;
+    // Road segments grouped by the chunk that holds their midpoint.
+    this.segments = new Map();
+    for (const seg of world.roads.segments) {
+      const key = `${Math.floor((seg.a.x + seg.b.x) / 2 / this.size)},${Math.floor((seg.a.z + seg.b.z) / 2 / this.size)}`;
+      if (!this.segments.has(key)) this.segments.set(key, []);
+      this.segments.get(key).push(seg);
+    }
+  }
+
+  // Returns { group, colliders, dispose } or null for empty ocean.
+  build(ix, iz, tier) {
+    const data = this.world.getChunkData(ix, iz);
+    const segments = this.segments.get(`${ix},${iz}`) ?? [];
+    const ground = new GeometryWriter();
+    const solids = new GeometryWriter();
+    const colliders = [];
+    const full = tier === 0;
+
+    this.addTerrain(ground, ix, iz, full ? 5 : 10);
+    for (const seg of segments) this.addRoad(ground, solids, colliders, seg, full);
+    for (const b of data.blocks) {
+      if (!full && b.w * b.h < 12) continue;
+      solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, { windows: b.windows && full, bottom: full && b.y > 0 });
+      if (full && b.solid) colliders.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y - 1, b.y + b.h));
+    }
+    if (!full) this.addTreeSilhouettes(solids, data.props);
+    if (ground.empty && solids.empty) return null;
+
+    const group = new THREE.Group();
+    const owned = [];
+    for (const [writer, material, casts] of [[ground, this.assets.materials.ground, false], [solids, this.assets.materials.solid, full]]) {
+      if (writer.empty) continue;
+      const mesh = new THREE.Mesh(writer.build(), material);
+      mesh.castShadow = casts;
+      mesh.receiveShadow = full;
+      group.add(mesh);
+      owned.push(mesh.geometry);
+    }
+    if (full) this.addProps(group, owned, colliders, data.props);
+    group.traverse((o) => { o.matrixAutoUpdate = false; });
+    return { group, colliders, dispose: () => owned.forEach((o) => o.dispose()) };
+  }
+
+  addTerrain(out, ix, iz, step) {
+    const { world, size } = this;
+    const n = size / step;
+    const x0 = ix * size;
+    const z0 = iz * size;
+    const seabed = world.data.seabed + 0.01;
+    const h = [];
+    let any = false;
+    for (let j = -1; j <= n + 1; j++) {
+      for (let i = -1; i <= n + 1; i++) {
+        const y = world.getTerrainHeightAt(x0 + i * step, z0 + j * step);
+        h.push(y);
+        any ||= y > seabed;
+      }
+    }
+    if (!any) return;
+    const at = (i, j) => h[(j + 1) * (n + 3) + i + 1];
+    const base = out.position.length / 3;
+    for (let j = 0; j <= n; j++) {
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + i * step;
+        const z = z0 + j * step;
+        const nx = at(i - 1, j) - at(i + 1, j);
+        const nz = at(i, j - 1) - at(i, j + 1);
+        const l = Math.hypot(nx, 2 * step, nz);
+        const speckle = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+        const shade = 0.95 + (speckle - Math.floor(speckle)) * 0.1;
+        out.vertex(x, at(i, j), z, nx / l, (2 * step) / l, nz / l, world.getGroundColorAt(x, z), shade);
+      }
+    }
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        if (Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) < seabed) continue;
+        const k = base + j * (n + 1) + i;
+        out.indices.push(k, k + n + 1, k + 1, k + 1, k + n + 1, k + n + 2);
+      }
+    }
+  }
+
+  // A flat strip along a segment, between two lateral offsets (+ is left).
+  strip(out, { a, b }, from, to, lift, color, t0 = 0, t1 = 1) {
+    const p = (t, off) => [
+      a.x + (b.x - a.x) * t + (a.nx + (b.nx - a.nx) * t) * off,
+      a.y + (b.y - a.y) * t + lift,
+      a.z + (b.z - a.z) * t + (a.nz + (b.nz - a.nz) * t) * off,
+    ];
+    out.quad(p(t0, to), p(t0, from), p(t1, from), p(t1, to), [0, 1, 0], color);
+  }
+
+  addRoad(ground, solids, colliders, seg, full) {
+    const { road, a, b } = seg;
+    const { world } = this;
+    const mx = (a.x + b.x) / 2;
+    const mz = (a.z + b.z) / 2;
+    const my = (a.y + b.y) / 2;
+    if (full && road.sidewalk) this.strip(ground, seg, -road.half - 1.6, road.half + 1.6, 0.04, '#bdb9b0');
+    this.strip(ground, seg, -road.half, road.half, road.lift, road.color);
+    if (full) this.addMarkings(ground, seg, mx, mz, my);
+
+    const terrain = world.getTerrainHeightAt(mx, mz);
+    const clearance = my - terrain;
+    const yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    const length = Math.hypot(b.x - a.x, b.z - a.z) + 0.4;
+    const slope = (b.y - a.y) * (length / (length - 0.4));
+    if (clearance > 0.7) {
+      solids.box(mx, my - 0.6, mz, road.width, 0.45 + road.lift, length, '#8f9091', { yaw, slope, bottom: true });
+      this.addPillar(solids, colliders, seg, mx, mz, my, terrain, yaw, full);
+    }
+    if (road.flat) return;
+
+    const nx = Math.cos(yaw);
+    const nz = -Math.sin(yaw);
+    for (const side of [1, -1]) {
+      const x = mx + nx * (road.half - 0.15) * side;
+      const z = mz + nz * (road.half - 0.15) * side;
+      const edge = world.getTerrainHeightAt(x, z);
+      if (my - edge < 0.7 || this.meetsOtherRoad(road, x, z, my, yaw)) continue;
+      // Low ramps over land get solid side walls. High spans and bridges only get a rail.
+      const wall = edge > world.waterLevel && my - edge < 4.5;
+      const base = wall ? edge - 0.3 : my - 0.6;
+      const height = my + road.lift + RAIL_HEIGHT - base;
+      solids.box(x, base, z, 0.35, height, length, '#a5a6a6', { yaw, slope });
+      if (full) colliders.push(makeBox(x, z, 0.18, length / 2, base, base + height, yaw));
+    }
+  }
+
+  meetsOtherRoad(road, x, z, y, yaw) {
+    const accept = (other, h) => other !== road && Math.abs(h - y) < 1.5;
+    return [-3, 0, 3].some((d) =>
+      this.world.roads.edgeDistance(x + Math.sin(yaw) * d, z + Math.cos(yaw) * d, accept) < 0.3);
+  }
+
+  addPillar(solids, colliders, seg, x, z, y, terrain, yaw, full) {
+    const i = seg.road.samples.indexOf(seg.a);
+    if (i % 4 !== 0) return;
+    const under = this.world.roads.edgeDistance(x, z, (other, h) => other !== seg.road && h < y - 2);
+    if (under < 1.6) return;
+    if (terrain > this.world.waterLevel && y - terrain < 3) return;
+    solids.box(x, terrain - 0.5, z, 2, y - terrain, 1.4, '#83858a', { yaw });
+    if (full) colliders.push(makeBox(x, z, 1, 0.7, terrain, y - 0.6, yaw));
+  }
+
+  addMarkings(ground, seg, mx, mz, my) {
+    const { road } = seg;
+    const lift = road.lift + 0.02;
+    // No markings inside junctions.
+    const other = (r, h) => r !== road && r.type !== 'pier' && Math.abs(h - my) < 1.5;
+    if (this.world.roads.edgeDistance(mx, mz, other) < 3) return;
+    const line = (off, w, color, t0, t1) => this.strip(ground, seg, off - w / 2, off + w / 2, lift, color, t0, t1);
+    if (road.type === 'highway') {
+      line(-0.18, 0.14, '#e0b13c');
+      line(0.18, 0.14, '#e0b13c');
+      for (const s of [-1, 1]) {
+        line(s * 4, 0.16, '#e4e4e0', 0.1, 0.55);
+        line(s * (road.half - 0.8), 0.16, '#e4e4e0');
+      }
+    } else if (road.type === 'avenue' || road.type === 'street') {
+      line(0, 0.16, '#d9b04a', 0.15, 0.65);
+    } else if (road.type === 'runway') {
+      line(0, 0.7, '#e4e4e0', 0.1, 0.7);
+    } else if (road.type === 'pier') {
+      for (let t = 0.1; t < 1; t += 0.2) line(0, road.width, '#775a3c', t, t + 0.02);
+    }
+  }
+
+  addTreeSilhouettes(solids, props) {
+    for (const p of props) {
+      if (p.type === 'tree') solids.box(p.x, p.y + 1.6, p.z, 3.4 * p.scale, 4 * p.scale, 3.4 * p.scale, '#506f37', { taper: 0.6 });
+      else if (p.type === 'palm') {
+        solids.box(p.x, p.y, p.z, 0.35, 6.6 * p.scale, 0.35, '#8c7150');
+        solids.box(p.x, p.y + 6.3 * p.scale, p.z, 4.6 * p.scale, 0.7, 4.6 * p.scale, '#47803f', { taper: 0.3 });
+      }
+    }
+  }
+
+  // One InstancedMesh per prop type, so a forest costs a single draw call.
+  addProps(group, owned, colliders, props) {
+    const byType = new Map();
+    for (const p of props) {
+      if (!byType.has(p.type)) byType.set(p.type, []);
+      byType.get(p.type).push(p);
+      const r = PROP_RADIUS[p.type];
+      colliders.push(makeBox(p.x, p.z, r, r, p.y - 0.5, p.y + PROP_HEIGHT[p.type] * p.scale));
+    }
+    for (const [type, list] of byType) {
+      for (const part of this.assets.getInstanceParts(type)) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, list.length);
+        list.forEach((p, i) => {
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(0, p.yaw, 0);
+          dummy.scale.setScalar(p.scale);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, matrix.multiplyMatrices(dummy.matrix, part.matrix));
+        });
+        mesh.castShadow = true;
+        mesh.computeBoundingSphere();
+        group.add(mesh);
+        owned.push(mesh); // Frees the instance buffer. Geometry stays shared.
+      }
+    }
+  }
+}

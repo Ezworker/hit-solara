@@ -11,14 +11,14 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 
 ## Greybox first
 - Every entity requests its mesh through `js/core/AssetManager.js`. Nothing else loads or builds entity models.
-- AssetManager uses `./assets/models/<name>.glb` if present, otherwise a lightweight procedural Three.js fallback.
+- AssetManager uses `./assets/models/<name>.glb` for names listed in `data/models.json`, otherwise a lightweight procedural Three.js fallback. To enable a `.glb`, add the file and its name to that list (this avoids a 404 per missing model).
 - Build the procedural fallback first. The game must be fully playable with zero `.glb` files.
 
 ## Performance: the active bubble
 - The world is split into 100m x 100m chunks (1 unit = 1 metre), streamed inside a 160m radius around the player.
 - Chunks use 3 LOD tiers. Outside the bubble, nothing is simulated, animated or rendered at full detail.
 - Traffic, NPCs, props and effects are pooled and bubble-scoped. Dispose geometry, materials and textures on unload.
-- Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 2.
+- Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 1.5.
 
 ## Input and debugging
 - Landscape touch controls come first; every action also has a keyboard/mouse fallback.

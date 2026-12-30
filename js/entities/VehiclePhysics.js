@@ -1,0 +1,248 @@
+// Arcade vehicle simulation for one car. No Three.js dependency.
+// Heading: forward = (sin yaw, cos yaw), left = (cos yaw, -sin yaw). Origin sits at ground level.
+import { boxVsBox, makeBox } from '../core/Collision.js';
+
+const GRAVITY = 18; // Heavier than real life, so jumps feel snappy.
+const SURFACE = {
+  asphalt: { grip: 1, power: 1, drag: 0 },
+  dirt: { grip: 0.6, power: 0.85, drag: 0.6 },
+  sand: { grip: 0.5, power: 0.7, drag: 1.6 },
+  water: { grip: 0.3, power: 0.3, drag: 4 },
+};
+const DROWN_TIME = 2;
+const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // FL, FR, RL, RR
+const IDLE = { throttle: 0, brake: 0, steer: 0, handbrake: true };
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const approach = (v, target, step) => (v < target ? Math.min(target, v + step) : Math.max(target, v - step));
+
+const hit = { nx: 0, nz: 0, depth: 0 };
+const nearby = [];
+
+export class VehiclePhysics {
+  constructor(spec, x, z, yaw, world) {
+    this.spec = spec;
+    this.world = world;
+    this.wheels = WHEELS.map(([sx, sz]) => ({
+      x: (sx * spec.track) / 2, z: (sz * spec.wheelBase) / 2, comp: spec.sag, drop: 0,
+    }));
+    this.box = makeBox(x, z, spec.halfWidth, spec.halfLength, 0, 1);
+    this.prev = {};
+    this.place(x, z, yaw);
+  }
+
+  // Sets the car upright and at rest.
+  place(x, z, yaw, y = this.world.getGroundHeightAt(x, z)) {
+    Object.assign(this, {
+      x, y, z, yaw, vx: 0, vy: 0, vz: 0, yawRate: 0,
+      pitch: 0, roll: 0, pitchRate: 0, rollRate: 0,
+      steer: 0, spin: 0, speed: 0, grounded: 4, surface: 'asphalt',
+      waterTime: 0, dead: false, inWater: false, drifting: false, impact: 0, asleep: false,
+    });
+    for (const w of this.wheels) { w.comp = this.spec.sag; w.drop = 0; }
+    this.syncBox();
+    this.savePrevious();
+  }
+
+  savePrevious() {
+    const { x, y, z, yaw, pitch, roll } = this;
+    Object.assign(this.prev, { x, y, z, yaw, pitch, roll });
+  }
+
+  syncBox() {
+    const { box } = this;
+    box.x = this.x;
+    box.z = this.z;
+    box.c = Math.cos(this.yaw);
+    box.s = Math.sin(this.yaw);
+    box.y0 = this.y + 0.25;
+    box.y1 = this.y + this.spec.height;
+  }
+
+  // input: { throttle 0..1, brake 0..1, steer -1..1 (+ is left), handbrake }
+  step(dt, input, colliders) {
+    this.savePrevious();
+    const controls = input && !this.dead ? input : IDLE;
+    this.updateWater(dt);
+    this.updateSuspension(dt);
+    this.updateDrive(dt, controls);
+
+    // Two half steps at speed, so thin rails are never skipped.
+    const steps = Math.hypot(this.vx, this.vz) > 25 ? 2 : 1;
+    for (let i = 0; i < steps; i++) {
+      this.x += (this.vx * dt) / steps;
+      this.z += (this.vz * dt) / steps;
+      this.yaw += (this.yawRate * dt) / steps;
+      this.collide(colliders);
+    }
+    this.syncBox();
+    this.asleep = !input && this.grounded === 4 && Math.abs(this.vy) < 0.05
+      && Math.hypot(this.vx, this.vz) < 0.05 && Math.abs(this.yawRate) < 0.02;
+  }
+
+  updateWater(dt) {
+    const { waterLevel } = this.world;
+    const depth = waterLevel - this.world.getTerrainHeightAt(this.x, this.z);
+    this.inWater = depth > 0.8 && this.y < waterLevel - 0.1;
+    if (!this.inWater) {
+      this.waterTime = 0;
+      return;
+    }
+    this.waterTime += dt;
+    if (this.waterTime >= DROWN_TIME) this.dead = true;
+    const drag = Math.exp(-2.2 * dt);
+    this.vx *= drag;
+    this.vz *= drag;
+    this.yawRate *= drag;
+    // Bobs at first, then sinks once the engine is dead.
+    const target = this.dead ? -1.1 : (waterLevel - 0.5 - this.y) * 1.5;
+    this.vy += (target - this.vy) * Math.min(1, 5 * dt) + GRAVITY * dt;
+  }
+
+  // Four springs push on height, pitch and roll. Load transfer adds dive, squat and lean.
+  updateSuspension(dt) {
+    const { spec, world } = this;
+    const c = Math.cos(this.yaw);
+    const s = Math.sin(this.yaw);
+    const k = GRAVITY / (4 * spec.sag);
+    const damp = (2 * Math.sqrt(4 * k) * spec.damping) / 4;
+    let lift = 0;
+    let pitchForce = 0;
+    let rollForce = 0;
+    let push = 0;
+    this.grounded = 0;
+    for (const w of this.wheels) {
+      const y = this.y - this.pitch * w.z + this.roll * w.x;
+      const g = world.getGroundHeightAt(this.x + w.x * c + w.z * s, this.z - w.x * s + w.z * c, this.y + 0.4);
+      const comp = g + spec.sag - y;
+      w.drop = clamp(g - y, -spec.sag, 0.22);
+      if (comp > 0) {
+        this.grounded++;
+        const f = Math.max(0, k * comp + (damp * (comp - Math.max(0, w.comp))) / dt);
+        lift += f;
+        pitchForce -= f * w.z;
+        rollForce += f * w.x;
+        push = Math.max(push, comp - spec.sag - 0.25);
+      }
+      w.comp = comp;
+    }
+    this.vy = clamp(this.vy + (lift - GRAVITY) * dt, -45, 12);
+    this.y += this.vy * dt;
+    if (push > 0) { // Bump stop.
+      this.y += push * 0.5;
+      this.vy = Math.max(this.vy, 0);
+    }
+    const settle = this.grounded ? 0 : 1.5; // Levels out in the air.
+    this.pitchRate += (pitchForce / 1.9 - this.pitch * settle * 4) * dt;
+    this.rollRate += (rollForce / 0.7 - this.roll * settle * 4) * dt;
+    this.pitchRate *= Math.exp(-1.2 * dt);
+    this.rollRate *= Math.exp(-1.2 * dt);
+    this.pitch = clamp(this.pitch + this.pitchRate * dt, -0.6, 0.6);
+    this.roll = clamp(this.roll + this.rollRate * dt, -0.5, 0.5);
+  }
+
+  updateDrive(dt, input) {
+    const { spec } = this;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    let forward = this.vx * fx + this.vz * fz;
+    let side = this.vx * fz - this.vz * fx;
+    const steerLimit = spec.maxSteer / (1 + Math.abs(forward) * spec.steerFalloff);
+    const steerTarget = input.steer * steerLimit;
+    this.steer = approach(this.steer, steerTarget, (Math.abs(steerTarget) < Math.abs(this.steer) ? 4 : 2.4) * dt);
+
+    if (this.grounded >= 2) {
+      this.surface = this.world.getSurfaceTypeAt(this.x, this.z, this.y + 0.4);
+      const ground = SURFACE[this.surface];
+      const before = forward;
+
+      if (input.throttle > 0) {
+        if (forward < -0.5) forward += spec.brake * input.throttle * dt;
+        else forward += spec.accel * input.throttle * ground.power * Math.max(0, 1 - (forward / spec.topSpeed) ** 2) * dt;
+      }
+      if (input.brake > 0) {
+        if (forward > 0.5) forward = Math.max(0, forward - spec.brake * input.brake * Math.max(0.6, ground.grip) * dt);
+        else forward = Math.max(-spec.reverseSpeed, forward - spec.accel * 0.7 * input.brake * dt);
+      }
+      let drag = 0.6 + ground.drag + (input.throttle || input.brake ? 0 : 1.6);
+      if (input.handbrake) drag += 7;
+      forward = approach(forward, 0, drag * dt);
+
+      // Grip limits how fast the car can turn and how fast it stops sliding.
+      const grip = (input.handbrake ? spec.handbrakeGrip : spec.grip) * ground.grip;
+      let yawTarget = (forward * Math.tan(this.steer)) / spec.wheelBase;
+      const limit = (spec.grip * ground.grip * (input.handbrake ? 1.5 : 1.05)) / Math.max(3, Math.abs(forward));
+      yawTarget = clamp(yawTarget, -limit, limit);
+      this.yawRate += (yawTarget - this.yawRate) * Math.min(1, (input.handbrake ? 5 : 9) * dt);
+      side = approach(side, 0, Math.max(grip, Math.abs(side) * grip * 0.12) * dt);
+      this.drifting = Math.abs(side) > 3;
+
+      this.pitchRate -= clamp((forward - before) / dt, -22, 14) * 0.3 * dt;
+      this.rollRate += clamp(forward * this.yawRate, -16, 16) * 0.75 * dt;
+      this.vx = fx * forward + fz * side;
+      this.vz = fz * forward - fx * side;
+    }
+    this.speed = forward;
+    this.spin += (forward / spec.wheelRadius) * dt;
+  }
+
+  collide(colliders) {
+    const { spec, box } = this;
+    this.syncBox();
+    colliders.query(this.x, this.z, spec.halfLength + 0.5, nearby);
+    for (const b of nearby) {
+      if (b.y0 > box.y1 || b.y1 < box.y0 || !boxVsBox(box, b, hit)) continue;
+      this.x += hit.nx * hit.depth;
+      this.z += hit.nz * hit.depth;
+      this.bounce(hit.nx, hit.nz, 0, 0, 0);
+      this.syncBox();
+    }
+  }
+
+  // Impulse against a surface with normal n moving at (ox, oz). Returns the impulse size.
+  bounce(nx, nz, ox, oz, otherInvMass) {
+    const into = (this.vx - ox) * nx + (this.vz - oz) * nz;
+    if (into >= 0) return 0;
+    // Contact point: average of the corners that face the surface.
+    const { box, spec } = this;
+    const a = box.c * nx - box.s * nz; // Normal along the local X axis.
+    const b = box.s * nx + box.c * nz; // Normal along the local Z axis.
+    const lx = Math.abs(a) < 0.08 ? 0 : -Math.sign(a) * spec.halfWidth;
+    const lz = Math.abs(b) < 0.08 ? 0 : -Math.sign(b) * spec.halfLength;
+    const rx = lx * box.c + lz * box.s;
+    const rz = -lx * box.s + lz * box.c;
+    const arm = rz * nx - rx * nz;
+    const invMass = 1 / spec.mass;
+    const invInertia = invMass / 2.4;
+    const j = (-into * 1.12) / (invMass + otherInvMass + arm * arm * invInertia);
+    this.vx += nx * j * invMass;
+    this.vz += nz * j * invMass;
+    this.yawRate = clamp(this.yawRate + arm * j * invInertia, -3.5, 3.5);
+    // Light scrape friction, so side-swipes keep sliding along the wall.
+    const slow = 1 - Math.min(0.25, -into * 0.012);
+    const along = this.vx * -nz + this.vz * nx;
+    this.vx -= -nz * along * (1 - slow);
+    this.vz -= nx * along * (1 - slow);
+    this.impact = Math.max(this.impact, -into);
+    this.asleep = false;
+    return j;
+  }
+
+  // Resolves this car against another. Both get pushed.
+  collideWith(other) {
+    if (this.box.y0 > other.box.y1 || other.box.y0 > this.box.y1) return;
+    if (!boxVsBox(this.box, other.box, hit)) return;
+    const { nx, nz, depth } = hit;
+    const share = other.spec.mass / (this.spec.mass + other.spec.mass);
+    this.x += nx * depth * share;
+    this.z += nz * depth * share;
+    other.x -= nx * depth * (1 - share);
+    other.z -= nz * depth * (1 - share);
+    const { vx, vz } = this;
+    this.bounce(nx, nz, other.vx, other.vz, 1 / other.spec.mass);
+    other.bounce(-nx, -nz, vx, vz, 1 / this.spec.mass);
+    this.syncBox();
+    other.syncBox();
+    other.asleep = false;
+  }
+}

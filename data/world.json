@@ -1,0 +1,127 @@
+{
+  "waterLevel": -1.2,
+  "seabed": -6,
+  "chunkSize": 100,
+  "bubble": { "active": 160, "far": 420, "hysteresis": 15 },
+  "perimeter": { "minX": -690, "maxX": 690, "minZ": -585, "maxZ": 640, "warn": 25 },
+  "ceiling": 120,
+  "districts": {
+    "driftwood": {
+      "name": "Driftwood Key", "ground": "#cdb385", "surface": "sand", "teleport": [430, 215],
+      "walls": ["#d9c39a", "#c7a273", "#a9764e", "#8fb0a6", "#e2d3b1"], "trim": ["#8a5a3c", "#6b4a35"],
+      "polygon": [[180,264],[218,161],[313,75],[456,60],[532,95],[575,60],[592,110],[575,218],[560,322],[495,420],[365,455],[275,425],[228,340]]
+    },
+    "coral": {
+      "name": "Coral Strip", "ground": "#d3cabb", "surface": "asphalt", "teleport": [262, -160],
+      "walls": ["#f1e7d6", "#f4d9d6", "#d8ece8", "#e9dcc3", "#f7f2ea"], "trim": ["#ef5fb4", "#35c9c6"],
+      "polygon": [[128,-333],[180,-385],[290,-385],[365,-365],[405,-240],[470,-105],[540,-30],[500,35],[390,55],[275,20],[205,-60],[185,-195],[130,-265]]
+    },
+    "bayview": {
+      "name": "Bayview Core", "ground": "#8f979e", "surface": "asphalt", "teleport": [-30, -25],
+      "walls": ["#7f95ab", "#9aa8b5", "#66798c", "#b9bec2", "#55677a"], "trim": ["#3f4b57", "#c6ccd1"],
+      "polygon": [[-225,-110],[-205,-205],[-120,-250],[0,-265],[95,-235],[140,-150],[155,-12],[135,80],[57,104],[-28,98],[-110,65],[-205,-20]]
+    },
+    "port": {
+      "name": "Port Solara", "ground": "#a0968b", "surface": "asphalt", "teleport": [-200, 157],
+      "walls": ["#8c8f8e", "#a65a3c", "#7d6a5c", "#6f8288"], "trim": ["#b5492c", "#4d5558"],
+      "containers": ["#b5472c", "#2f6690", "#3d7a5a", "#d08a35", "#8a3b2e", "#c9c4b8"],
+      "polygon": [[-425,215],[-372,170],[-378,75],[-290,15],[-165,50],[-150,75],[-95,125],[60,250],[95,310],[80,380],[-115,515],[-150,475],[-60,395],[-180,370],[-300,330],[-390,275]]
+    },
+    "riverbend": {
+      "name": "Riverbend", "ground": "#71854a", "surface": "dirt", "teleport": [-350, -221],
+      "walls": ["#8b7355", "#7a6a58", "#94907f"], "trim": ["#5a4633", "#77797a"],
+      "polygon": [[-560,-552],[-430,-575],[-300,-565],[-240,-500],[-215,-420],[-205,-360],[-225,-290],[-265,-240],[-285,-175],[-305,-75],[-375,-50],[-400,-10],[-440,55],[-510,110],[-575,125],[-592,40],[-565,-60],[-596,-190],[-572,-310],[-598,-440]]
+    }
+  },
+  "mainland": { "ground": "#6f8250", "polygon": [[60,-780],[360,-780],[340,-630],[70,-620]] },
+  "river": { "halfWidth": 14, "line": [[-620,-470],[-540,-420],[-480,-370],[-450,-290],[-445,-200],[-410,-150],[-340,-150],[-230,-130]] },
+  "beaches": [
+    { "width": 30, "line": [[365,-365],[405,-240],[470,-105],[540,-30]] },
+    { "width": 20, "line": [[532,95],[575,60],[592,110],[575,218],[560,322],[495,420],[365,455],[275,425]] }
+  ],
+  "roads": [
+    { "name": "Highway 101", "type": "highway", "closed": true, "points": [
+      [-520,-160],[-515,-265],[-455,-330],[-380,-330],[-300,-290],[-235,-215],[-180,-150],[-105,-130,6.2],[-30,-125,6.2],[42,-118,6.2],[116,-112],[180,-120],[240,-128],[282,-105],[312,-60],[350,-12],[385,30],[402,100],[392,170],[350,240],[290,290],[235,308],[150,315],[60,312],[-20,285],[-90,222],[-150,185],[-230,140],[-300,100],[-365,60],[-430,15],[-490,-50]] },
+    { "name": "Highway 101 North", "type": "highway", "points": [[268,-122],[250,-200],[228,-300],[212,-380],[200,-480],[195,-580],[195,-680]] },
+    { "name": "Causeway", "type": "avenue", "points": [[108,50],[180,118],[240,180],[300,228],[352,238]] },
+
+    { "name": "Bayview Ring", "type": "avenue", "closed": true, "sidewalk": true, "points": [[-185,-145],[-150,-205],[-60,-222],[40,-225],[100,-190],[118,-112],[125,-20],[105,55],[40,72],[-40,65],[-110,30],[-180,-40]] },
+    { "name": "1st Avenue", "type": "street", "sidewalk": true, "points": [[-90,-216],[-90,42]] },
+    { "name": "2nd Avenue", "type": "street", "sidewalk": true, "points": [[-30,-223],[-30,66]] },
+    { "name": "3rd Avenue", "type": "street", "sidewalk": true, "points": [[30,-225],[30,71]] },
+    { "name": "North Street", "type": "street", "sidewalk": true, "points": [[-166,-180],[102,-180]] },
+    { "name": "Market Street", "type": "street", "sidewalk": true, "points": [[-178,-60],[122,-60]] },
+    { "name": "Reserve Street", "type": "street", "sidewalk": true, "points": [[-135,5],[120,5]] },
+    { "name": "Marina Bridge", "type": "avenue", "points": [[98,-192],[140,-220],[174,-245]] },
+    { "name": "Port Bridge", "type": "avenue", "points": [[-110,30],[-118,100],[-112,208]] },
+
+    { "name": "Ocean Drive", "type": "avenue", "sidewalk": true, "trees": "palm", "points": [[220,-338],[300,-335],[330,-250],[365,-160],[410,-80],[445,-25],[425,5],[372,14]] },
+    { "name": "Marina Way", "type": "street", "sidewalk": true, "trees": "palm", "points": [[221,-330],[172,-318],[160,-285],[175,-245],[225,-215],[248,-205]] },
+    { "name": "Flamingo Street", "type": "street", "sidewalk": true, "points": [[234,-270],[324,-270]] },
+    { "name": "Coral Street", "type": "street", "sidewalk": true, "points": [[250,-200],[348,-200]] },
+    { "name": "Deco Street", "type": "street", "sidewalk": true, "points": [[268,-130],[380,-130]] },
+    { "name": "Sunset Street", "type": "street", "sidewalk": true, "points": [[312,-60],[421,-60]] },
+    { "name": "West Shore", "type": "street", "sidewalk": true, "trees": "palm", "points": [[230,-126],[228,-70],[270,-15],[325,15],[374,14]] },
+
+    { "name": "Key Loop", "type": "street", "trees": "pole", "points": [[400,118],[470,108],[525,150],[530,230],[505,320],[450,385],[370,408],[300,380],[268,320],[265,302]] },
+    { "name": "Motel Row", "type": "street", "points": [[388,185],[529,185]] },
+    { "name": "Gull Street", "type": "street", "points": [[352,238],[529,240]] },
+    { "name": "Palmetto Street", "type": "street", "points": [[290,290],[400,315],[506,312]] },
+    { "name": "Sandbar Street", "type": "street", "points": [[430,185],[430,392]] },
+
+    { "name": "Dock Road", "type": "street", "points": [[-300,100],[-340,160],[-360,215],[-300,285],[-180,330],[-60,345],[5,335],[25,304]] },
+    { "name": "Container Row", "type": "street", "points": [[-230,140],[-250,304]] },
+    { "name": "Crane Street", "type": "street", "points": [[-150,185],[-170,331]] },
+    { "name": "Freight Street", "type": "street", "points": [[-90,222],[-80,343]] },
+    { "name": "Airstrip Access", "type": "street", "points": [[15,325],[35,368]] },
+    { "name": "Coastal Airstrip", "type": "runway", "points": [[45,362],[-110,480]] },
+
+    { "name": "River Road", "type": "dirt", "points": [[-490,-50],[-430,-90],[-360,-95],[-330,-120],[-330,-180],[-335,-220],[-300,-290]] },
+    { "name": "Willow Track", "type": "dirt", "points": [[-380,-330],[-390,-420],[-330,-480],[-270,-440],[-250,-370],[-300,-290]] },
+    { "name": "Barn Road", "type": "dirt", "points": [[-335,-220],[-395,-220],[-402,-280],[-380,-330]] },
+    { "name": "Creek Lane", "type": "dirt", "points": [[-430,-90],[-415,-40],[-430,15]] },
+
+    { "name": "Pier 7", "type": "pier", "points": [[-300,285],[-335,370]] },
+    { "name": "Pier 8", "type": "pier", "points": [[-215,317],[-240,425]] },
+    { "name": "Pier 9", "type": "pier", "points": [[-130,337],[-148,445]] },
+    { "name": "Tourist Pier", "type": "pier", "points": [[390,-115],[480,-140],[545,-158]] },
+    { "name": "Marina Dock", "type": "pier", "points": [[160,-285],[95,-290]] }
+  ],
+  "roadTypes": {
+    "highway": { "width": 16, "color": "#4a4c50", "lift": 0.09, "surface": "asphalt" },
+    "avenue": { "width": 12, "color": "#505256", "lift": 0.08, "surface": "asphalt" },
+    "street": { "width": 9, "color": "#57585b", "lift": 0.07, "surface": "asphalt" },
+    "runway": { "width": 26, "color": "#5d5f62", "lift": 0.06, "surface": "asphalt" },
+    "dirt": { "width": 7, "color": "#94754d", "lift": 0.05, "surface": "dirt" },
+    "pier": { "width": 9, "color": "#8b6b49", "lift": 0.05, "surface": "asphalt", "flat": true }
+  },
+  "landmarks": [
+    { "type": "motel", "x": 470, "z": 146, "reserve": [34, 30] },
+    { "type": "barn", "x": -363, "z": -264, "reserve": [18, 20] },
+    { "type": "crane", "x": -270, "z": 315, "reserve": [12, 12] },
+    { "type": "crane", "x": -205, "z": 336, "reserve": [12, 12] },
+    { "type": "reserve", "x": 68, "z": 34, "reserve": [28, 22] },
+    { "type": "houseboat", "x": -128, "z": 425, "reserve": [10, 10] },
+    { "type": "hotel", "x": 312, "z": -165, "reserve": [24, 24] }
+  ],
+  "roadblock": { "road": "Highway 101 North", "z": -440 },
+  "playerSpawn": { "x": 461, "z": 164, "yaw": 1.2 },
+  "vehicleSpawns": [
+    { "type": "muscle_car", "x": 467, "z": 166, "yaw": 1.5708, "exact": true, "keep": true },
+    { "type": "sedan", "x": 484, "z": 159, "yaw": 3.1416, "exact": true },
+    { "type": "pickup", "x": 440, "z": 240 },
+    { "type": "sedan", "x": 470, "z": 312 },
+    { "type": "sedan", "x": 330, "z": -250 },
+    { "type": "sedan", "x": 300, "z": -200 },
+    { "type": "pickup", "x": 395, "z": -100 },
+    { "type": "sedan", "x": -30, "z": -20 },
+    { "type": "sedan", "x": 60, "z": -60 },
+    { "type": "sedan", "x": -120, "z": -180 },
+    { "type": "pickup", "x": -240, "z": 230 },
+    { "type": "pickup", "x": -160, "z": 270 },
+    { "type": "sedan", "x": -85, "z": 290 },
+    { "type": "pickup", "x": -375, "z": -220 },
+    { "type": "pickup", "x": -390, "z": -92 },
+    { "type": "sedan", "x": -385, "z": -400 }
+  ]
+}

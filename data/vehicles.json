@@ -1,0 +1,20 @@
+{
+  "muscle_car": {
+    "name": "Mathew's Muscle Car",
+    "topSpeed": 52, "reverseSpeed": 13, "accel": 11.5, "brake": 21, "grip": 15, "handbrakeGrip": 4.2,
+    "maxSteer": 0.6, "steerFalloff": 0.05, "halfWidth": 0.98, "halfLength": 2.4, "height": 1.35,
+    "wheelBase": 2.8, "track": 1.6, "wheelRadius": 0.36, "sag": 0.16, "damping": 0.5, "mass": 1.5
+  },
+  "sedan": {
+    "name": "Sedan",
+    "topSpeed": 42, "reverseSpeed": 11, "accel": 8, "brake": 19, "grip": 14, "handbrakeGrip": 5,
+    "maxSteer": 0.58, "steerFalloff": 0.05, "halfWidth": 0.92, "halfLength": 2.3, "height": 1.45,
+    "wheelBase": 2.7, "track": 1.54, "wheelRadius": 0.33, "sag": 0.15, "damping": 0.55, "mass": 1.4
+  },
+  "pickup": {
+    "name": "Pickup",
+    "topSpeed": 38, "reverseSpeed": 11, "accel": 7.5, "brake": 17, "grip": 12, "handbrakeGrip": 4.6,
+    "maxSteer": 0.56, "steerFalloff": 0.045, "halfWidth": 1.0, "halfLength": 2.65, "height": 1.8,
+    "wheelBase": 3.2, "track": 1.68, "wheelRadius": 0.42, "sag": 0.2, "damping": 0.42, "mass": 2
+  }
+}

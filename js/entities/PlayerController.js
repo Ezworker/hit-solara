@@ -1,0 +1,186 @@
+// Mathew on foot: walking, sprinting, jumping, swimming, and getting in and out of cars.
+import { circleVsBox } from '../core/Collision.js';
+
+const RADIUS = 0.35;
+const HEIGHT = 1.8;
+const WALK = 4.6;
+const SPRINT = 8.2;
+const SWIM = 2.8;
+const SWIM_FAST = 4.4;
+const JUMP = 6.4;
+const GRAVITY = 18;
+const FLOAT = 1.35; // How far below the surface the feet hang while swimming.
+const STEP_UP = 0.5;
+
+const hit = { nx: 0, nz: 0, depth: 0 };
+const nearby = [];
+const turnTo = (from, to, t) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * t;
+
+export class PlayerController {
+  constructor(scene, assets, world, colliders, vehicles) {
+    Object.assign(this, { world, colliders, vehicles });
+    this.model = assets.getModel('mathew');
+    this.model.rotation.order = 'YXZ';
+    scene.add(this.model);
+    this.bones = {};
+    for (const name of ['hips', 'torso', 'arm_L', 'arm_R', 'forearm_L', 'forearm_R', 'leg_L', 'leg_R', 'shin_L', 'shin_R']) {
+      this.bones[name] = this.model.getObjectByName(name);
+    }
+    this.hipHeight = this.bones.hips?.position.y ?? 0;
+    this.vehicle = null;
+    this.phase = 0;
+    this.prev = {};
+    this.place(0, 0, 0);
+  }
+
+  place(x, z, yaw, y = this.world.getGroundHeightAt(x, z)) {
+    Object.assign(this, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false });
+    this.savePrevious();
+  }
+
+  savePrevious() {
+    const { x, y, z, yaw } = this;
+    Object.assign(this.prev, { x, y, z, yaw });
+  }
+
+  // move: camera-relative stick { x: right, y: forward }.
+  step(dt, move, sprint, jump, cameraYaw) {
+    this.savePrevious();
+    if (this.vehicle) return;
+    const tilt = Math.min(1, Math.hypot(move.x, move.y));
+    const sin = Math.sin(cameraYaw);
+    const cos = Math.cos(cameraYaw);
+    const dirX = sin * move.y - cos * move.x;
+    const dirZ = cos * move.y + sin * move.x;
+    const top = this.swimming ? (sprint ? SWIM_FAST : SWIM) : (sprint ? SPRINT : WALK);
+    const scale = sprint && tilt > 0.1 ? top / tilt : top;
+    const response = Math.min(1, (this.swimming ? 4 : this.grounded ? 12 : 3) * dt);
+    this.vx += (dirX * scale - this.vx) * response;
+    this.vz += (dirZ * scale - this.vz) * response;
+    if (tilt > 0.1) this.yaw = turnTo(this.yaw, Math.atan2(dirX, dirZ), Math.min(1, 12 * dt));
+
+    this.x += this.vx * dt;
+    this.z += this.vz * dt;
+    this.collide();
+    this.updateHeight(dt, jump);
+  }
+
+  updateHeight(dt, jump) {
+    const { waterLevel } = this.world;
+    const ground = this.world.getGroundHeightAt(this.x, this.z, this.y + (this.grounded ? 0 : -0.4));
+    const floatY = waterLevel - FLOAT;
+    this.swimming = ground < floatY && this.y <= floatY + 0.15;
+    if (this.swimming) {
+      this.vy += ((floatY - this.y) * 6 - this.vy) * Math.min(1, 6 * dt);
+      this.y += this.vy * dt;
+      this.grounded = false;
+      return;
+    }
+    if (jump && this.grounded) {
+      this.vy = JUMP;
+      this.grounded = false;
+    }
+    if (this.grounded && ground > this.y - STEP_UP) {
+      this.y = ground;
+      this.vy = 0;
+      return;
+    }
+    this.vy = Math.max(-45, this.vy - GRAVITY * dt);
+    this.y += this.vy * dt;
+    this.grounded = this.vy <= 0 && this.y <= ground;
+    if (this.grounded) {
+      this.y = ground;
+      this.vy = 0;
+    }
+  }
+
+  collide() {
+    this.colliders.query(this.x, this.z, 1, nearby);
+    for (const v of this.vehicles.vehicles) if (v.active) nearby.push(v.physics.box);
+    for (const b of nearby) {
+      if (b.y0 > this.y + HEIGHT || b.y1 < this.y + STEP_UP) continue;
+      if (!circleVsBox(this.x, this.z, RADIUS, b, hit)) continue;
+      this.x += hit.nx * hit.depth;
+      this.z += hit.nz * hit.depth;
+      const into = this.vx * hit.nx + this.vz * hit.nz;
+      if (into < 0) {
+        this.vx -= hit.nx * into;
+        this.vz -= hit.nz * into;
+      }
+    }
+  }
+
+  enter(vehicle) {
+    this.vehicle = vehicle;
+    this.model.visible = false;
+    vehicle.physics.asleep = false;
+  }
+
+  // Steps out at the first free spot around the car, driver's side first.
+  exit() {
+    const { physics: p } = this.vehicle;
+    const { box, spec } = p;
+    const w = spec.halfWidth + 0.7;
+    const l = spec.halfLength + 0.7;
+    const spots = [[w, 0], [-w, 0], [0, -l], [0, l], [w, -l], [-w, -l], [w, l], [-w, l]];
+    const at = ([lx, lz]) => [p.x + lx * box.c + lz * box.s, p.z - lx * box.s + lz * box.c];
+    const spot = spots.map(at).find(([x, z]) => this.isFree(x, z, p.y));
+    const [x, z] = spot ?? at([0, 0]);
+    const ground = this.world.getGroundHeightAt(x, z, p.y + 0.5);
+    this.vehicle = null;
+    this.model.visible = true;
+    const y = spot ? Math.max(ground, this.world.waterLevel - FLOAT) : p.box.y1;
+    this.place(x, z, p.yaw, y);
+    this.grounded = y <= ground + 0.01;
+  }
+
+  isFree(x, z, y) {
+    if (Math.abs(this.world.getGroundHeightAt(x, z, y + 0.5) - y) > 1.2 && y > this.world.waterLevel) return false;
+    this.colliders.query(x, z, 1, nearby);
+    for (const v of this.vehicles.vehicles) if (v.active) nearby.push(v.physics.box);
+    return !nearby.some((b) => b.y0 < y + HEIGHT && b.y1 > y + STEP_UP && circleVsBox(x, z, RADIUS, b, hit));
+  }
+
+  render(alpha, dt) {
+    if (this.vehicle) return;
+    const { prev, model } = this;
+    model.position.set(
+      prev.x + (this.x - prev.x) * alpha, prev.y + (this.y - prev.y) * alpha, prev.z + (this.z - prev.z) * alpha);
+    model.rotation.y = turnTo(prev.yaw, this.yaw, alpha);
+    this.animate(dt);
+  }
+
+  animate(dt) {
+    const b = this.bones;
+    if (!b.hips) return;
+    const speed = Math.hypot(this.vx, this.vz);
+    const ease = Math.min(1, 12 * dt);
+    const set = (bone, x) => { if (bone) bone.rotation.x += (x - bone.rotation.x) * ease; };
+    this.phase += (this.swimming ? 4 : 2.2 + speed * 1.45) * dt;
+    const swing = Math.sin(this.phase);
+
+    if (this.swimming) {
+      set(b.hips, speed > 0.5 ? 1.1 : 0.25);
+      set(b.arm_L, -1.6 + swing * 1.2);
+      set(b.arm_R, -1.6 - swing * 1.2);
+      set(b.leg_L, swing * 0.5);
+      set(b.leg_R, -swing * 0.5);
+      set(b.shin_L, 0.3);
+      set(b.shin_R, 0.3);
+      return;
+    }
+    const air = !this.grounded;
+    const stride = air ? 0.5 : Math.min(1, speed / 7) * 0.95;
+    const s = air ? 1 : swing;
+    set(b.hips, Math.min(0.2, speed * 0.02));
+    set(b.leg_L, -s * stride);
+    set(b.leg_R, s * stride);
+    set(b.shin_L, stride * (0.55 + 0.55 * Math.cos(this.phase)));
+    set(b.shin_R, stride * (0.55 - 0.55 * Math.cos(this.phase)));
+    set(b.arm_L, s * stride * 0.9);
+    set(b.arm_R, -s * stride * 0.9);
+    set(b.forearm_L, -0.15 - stride * 0.9);
+    set(b.forearm_R, -0.15 - stride * 0.9);
+    b.hips.position.y = this.hipHeight - (air ? 0 : Math.abs(swing) * stride * 0.05);
+  }
+}
