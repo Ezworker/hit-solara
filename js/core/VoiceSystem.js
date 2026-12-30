@@ -6,12 +6,15 @@ const FILTERED = new Set(['police_radio', 'phone']);
 const MAX_WAITING = 3;
 
 export class VoiceSystem {
-  // lines: [{ id, tag, channel, speaker, text }]. clips: { lineId: './assets/audio/voices/x.mp3' }.
+  // lines: [{ id, tag, channel, speaker, text }]. Story lines have no tag. They are played by id. clips: { lineId: './assets/audio/voices/x.mp3' }.
   // onLine(line, seconds) shows the text.
   constructor(lines, clips, onLine) {
     Object.assign(this, { clips, onLine });
     this.byTag = new Map();
+    this.byId = new Map(lines.map((line) => [line.id, line]));
+    this.quiet = false; // During cutscenes only story lines play.
     for (const line of lines) {
+      if (!line.tag) continue;
       if (!this.byTag.has(line.tag)) this.byTag.set(line.tag, []);
       this.byTag.get(line.tag).push(line);
     }
@@ -21,8 +24,27 @@ export class VoiceSystem {
     this.buffers = new Map();
   }
 
+  // Queues one story line after any other story lines, ahead of everything else.
+  cue(id) {
+    const line = this.byId.get(id);
+    if (!line) {
+      console.error(`No dialogue line has the id "${id}"`);
+      return;
+    }
+    const chatter = this.queue.findIndex((l) => l.tag);
+    this.queue.splice(chatter < 0 ? this.queue.length : chatter, 0, line);
+  }
+
+  // How long a line stays up without a clip.
+  length(id) {
+    return 1.5 + (this.byId.get(id)?.text.length ?? 0) * 0.045;
+  }
+
+  get busy() { return this.left > 0 || this.queue.length > 0; }
+
   // Queues a random line with this tag. urgent lines go first.
   say(tag, urgent = false) {
+    if (this.quiet) return;
     const options = this.byTag.get(tag);
     if (!options) {
       console.error(`No dialogue line has the tag "${tag}"`);
@@ -34,8 +56,9 @@ export class VoiceSystem {
     else if (this.queue.length < MAX_WAITING) this.queue.push(line);
   }
 
-  clear() {
-    this.queue.length = 0;
+  // chatter: only drop radio calls and street talk, and keep story lines.
+  clear(chatter = false) {
+    this.queue = chatter ? this.queue.filter((line) => !line.tag) : [];
   }
 
   update(dt) {
@@ -43,7 +66,7 @@ export class VoiceSystem {
     if (this.left > 0 || !this.queue.length) return;
     const line = this.queue.shift();
     this.last = line;
-    const seconds = 1.5 + line.text.length * 0.045;
+    const seconds = this.length(line.id);
     this.left = seconds + 0.25;
     this.onLine(line, seconds);
     this.play(line);

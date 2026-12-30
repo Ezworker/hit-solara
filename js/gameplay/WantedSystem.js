@@ -16,7 +16,9 @@ export class WantedSystem {
     this.timer = 0;
   }
 
-  // For story missions. { min, max, frozen, noDecay }: star limits, ignore new crimes, never cool down.
+  // For story missions. { min, max, frozen, noDecay, pursuit, cooldown, units }: star limits, ignore new crimes,
+  // never cool down, police always know where the player is, seconds of search before the heat is
+  // gone, most police cars at once.
   // Pass null to return to normal.
   setHeatOverride(config) {
     this.override = config ?? {};
@@ -60,7 +62,7 @@ export class WantedSystem {
   // Seconds out of sight before the heat dies down. Infinity at six stars.
   get cooldown() {
     if (this.override.noDecay || this.override.min) return Infinity;
-    return this.config.cooldowns[this.stars - 1] ?? Infinity;
+    return this.override.cooldown ?? this.config.cooldowns[this.stars - 1] ?? Infinity;
   }
 
   setState(state) {
@@ -72,7 +74,7 @@ export class WantedSystem {
 
   step(dt, seen, x, z) {
     if (!this.stars) return;
-    if (seen) {
+    if (seen || this.override.pursuit) {
       this.lastKnown.x = x;
       this.lastKnown.z = z;
       this.timer = this.cooldown;

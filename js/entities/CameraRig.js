@@ -51,13 +51,13 @@ export class CameraRig {
   }
 
   // aim: null, or { zoom } (field of view while aiming, 0 for the default).
-  // target: { x, y, z }. drive: { yaw, speed, boat } while in a vehicle, otherwise null.
+  // target: { x, y, z }. drive: { yaw, speed, boat, view (camera settings for long vehicles) } while in a vehicle, otherwise null.
   update(dt, look, target, drive, aim = null, crouching = false) {
     this.idle = look.x || look.y ? 0 : this.idle + dt;
     this.yaw -= look.x;
     this.pitch = clamp(this.pitch + look.y, -0.35, 1.25);
 
-    const mode = aim ? AIM : !drive ? FOOT : drive.boat ? BOAT : DRIVE;
+    const mode = aim ? AIM : !drive ? FOOT : drive.view ?? (drive.boat ? BOAT : DRIVE);
     const ease = 1 - Math.exp(-5 * dt);
     const speed = drive ? Math.abs(drive.speed) : 0;
     this.distance += (mode.distance + speed * 0.045 - this.distance) * ease;

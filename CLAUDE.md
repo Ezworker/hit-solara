@@ -59,8 +59,18 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Switching uses a sky-zoom transition.
 - New touch controls must be listed in `CONTROLS` in `js/ui/HUDEditor.js`, so players can move them.
 - Vehicles with an `owner` in `vehicleSpawns` are a character's own car: they persist, and their paint and upgrades are saved.
 
+## Story missions
+- `js/gameplay/MissionEngine.js` runs everything in `data/missions.json`: missions, stages, checkpoints, cutscenes, hints and enemy stats. Add content there, not in code. Like `Sandbox`, it has `frame()` (real time) and `step()` (game time).
+- Objective types live in `js/gameplay/Objectives.js` as `{ begin, step, skip }`. Every type needs a working `skip`, because DEV and the tests use it. One-off set pieces go in `MissionEvents.js`.
+- A stage with `checkpoint` must describe its whole setup (player, cars, allies), because Retry and DEV jumps build the scene from it alone. Heat is inherited from earlier stages.
+- `heat` on a stage is passed to `setHeatOverride`. `{ "max": 0, "frozen": true }` switches the police off.
+- Mission vehicles set `vehicle.mission`, and story people set `keep`, so streaming never removes them. `cleanUp()` must undo everything a mission adds.
+- Roles in `PedestrianPool`: `civ`, `cop`/`swat`/`fed`, `gang` (Syndicate enforcers) and `ally` (companions; the player cannot hit them). `figure: 'name'` draws a person with a full hero model.
+- Story lines live in `data/dialogue_ch1.json` with ids like `ch1_m1_01` and speaker ids. Never renumber published ids: voice files use them.
+- Progress is saved only when a mission is passed or exited, never in the middle of one.
+
 ## Planned systems (build only in their phase)
-- 3-chapter campaign: Prologue, 16 missions, 3 heists. Offline pre-generated Edge-TTS voices.
+- Phase 6: heist planning board, Chapters 2 and 3, 3 heists, offline pre-generated Edge-TTS voices.
 
 ## Target folder tree
 ```
@@ -68,7 +78,7 @@ hit-solara/
 ├── index.html          # viewport, importmap, canvas, HUD markup
 ├── CLAUDE.md
 ├── manifest.json       # installable PWA settings
-├── css/                # HUD and page styles
+├── css/                # hud.css, and story.css for missions and tutorials
 ├── js/
 │   ├── main.js         # entry point
 │   ├── core/           # engine services: AssetManager, loop, input, save

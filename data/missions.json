@@ -1,0 +1,361 @@
+{
+  "chapter": "Chapter 1: Driftwood Key",
+  "ending": "Chapter 1 complete. Next: Heist 1, The Coral Strip Vault.",
+  "order": ["prologue", "m1", "m2", "m3", "m4", "m5"],
+  "toughness": 0.55,
+  "carToughness": 0.3,
+  "patience": 2.5,
+  "ammo": {"pistol": 75, "smg": 120, "shotgun": 32, "rifle": 90},
+  "chasers": {"toughness": 2.4, "lostAt": [60, 115], "gun": {"range": 36, "rate": [0.6, 1.3], "damage": 5, "accuracy": 0.28}},
+  "roles": {
+    "enforcer": {"health": 75, "run": 5.2, "range": 32, "keep": 12, "rate": [0.9, 1.7], "damage": 6, "accuracy": 0.4, "cover": 0.55},
+    "enforcer_rifle": {"health": 90, "run": 5, "range": 45, "keep": 18, "rate": [0.4, 0.9], "damage": 5, "accuracy": 0.34, "cover": 0.6},
+    "enforcer_shotgun": {"health": 110, "run": 5.6, "range": 15, "keep": 6, "rate": [1.3, 2], "damage": 13, "accuracy": 0.5, "cover": 0.2},
+    "mathew": {"gun": "pistol", "health": 320, "heal": 4, "run": 7, "range": 36, "keep": 14, "rate": [0.6, 1.1], "damage": 15, "accuracy": 0.5, "cover": 0.7, "vehicleDamage": 2.2},
+    "ellie": {"gun": "pistol", "health": 320, "heal": 4, "run": 7.2, "range": 36, "keep": 14, "rate": [0.55, 1], "damage": 15, "accuracy": 0.5, "cover": 0.7, "vehicleDamage": 2.2},
+    "ray": {"gun": "shotgun", "health": 300, "heal": 3, "run": 6.4, "range": 27, "keep": 10, "rate": [1.2, 1.9], "damage": 34, "accuracy": 0.5, "cover": 0.75, "vehicleDamage": 4}
+  },
+  "hints": {
+    "aim": {"title": "Aim", "text": "Tap Aim to lock on. Drag your thumb up to aim for the head.", "target": "btn-ads"},
+    "focus": {"title": "Focus Mode", "text": "Tap the eye to slow time. Enemies glow. Hits and drifts refill it.", "target": "btn-focus"},
+    "handbrake": {"title": "Hand brake", "text": "Steer and hold the hand brake to drift round corners.", "target": "btn-handbrake"},
+    "search": {"title": "Lose the police", "text": "Blue cones show where they look. Stay out until the timer ends.", "target": "minimap"},
+    "phone": {"title": "Burner phone", "text": "Call Big Lou for a car, and check your mission log.", "target": "phone-toggle"},
+    "respray": {"title": "Respray", "text": "Drive into a garage. New paint wipes your stars.", "target": "minimap"},
+    "crew": {"title": "Switch character", "text": "Hold [M] E R, slide to Ellie and let go.", "target": "who"},
+    "weapons": {"title": "Weapon wheel", "text": "Hold Weapons. Time slows to 20% while you pick.", "target": "btn-wheel"},
+    "crouch": {"title": "Take cover", "text": "Crouch behind something low. You are harder to hit.", "target": "btn-crouch"}
+  },
+  "missions": {
+    "prologue": {
+      "number": "Prologue",
+      "title": "Last Call on 101",
+      "as": "mathew",
+      "reward": 1200,
+      "perk": "Free roam and Mission 1 are open.",
+      "toughness": 0.3,
+      "start": {"x": 474.5, "z": 246.8, "r": 2.1, "blurb": "Meet Ellie outside the 24/7 in Driftwood."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [491.6, 245.9, -1.5708]}
+      },
+      "groups": {},
+      "stages": [
+        {"type": "cutscene", "scene": "intro", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [479, 246.4, 1.35], "cars": {"ride": true}, "allies": {"ellie": [481, 246.9, -1.85]}}},
+        {"type": "rob_target", "store": "driftwood_store", "text": "Rob the 24/7: go in and hold Aim on the clerk", "lootText": "Grab the cash", "plea": "ch1_p_02", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch1_p_01"], "hints": ["aim"], "checkpoint": {"player": [481.5, 247.6, 0], "cars": {"ride": true}, "allies": {"ellie": [483.4, 247.4, 0.2]}}},
+        {"type": "kill_enemies", "police": 4, "text": "Hold off the first responders", "heat": {"min": 2, "max": 2, "frozen": true, "pursuit": true, "units": 2}, "stars": 2, "units": [[446, 238, 1.5708], [516, 241, -1.5708]], "say": ["ch1_p_03", "ch1_p_04", "ch1_p_05"], "hints": ["focus"], "checkpoint": {"player": [483, 250.6, 3.1416], "cars": {"ride": true}, "allies": {"ellie": [485.6, 250.4, 3.1416]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car", "heat": {"min": 2, "max": 2, "frozen": true, "units": 3}, "stars": 2, "say": ["ch1_p_06"], "checkpoint": {"player": [486, 246, 1.5708], "cars": {"ride": true}, "allies": {"ellie": [487.4, 247, 1.5708]}}},
+        {"type": "go_to", "x": 240, "z": 180, "r": 20, "in": "ride", "need": "ride", "text": "Outrun the police over the Causeway", "say": ["ch1_p_07", "ch1_p_08"], "hints": ["handbrake"]},
+        {"type": "go_to", "x": 117, "z": -20, "r": 22, "in": "ride", "need": "ride", "text": "Swing round Bayview Core", "say": ["ch1_p_09"]},
+        {"type": "go_to", "x": 200, "z": -124, "r": 22, "in": "ride", "need": "ride", "text": "Get on Highway 101"},
+        {"type": "go_to", "x": 395.4, "z": 60, "r": 17, "in": "ride", "need": "ride", "text": "Take Highway 101 home to Driftwood Key", "say": ["ch1_p_10"], "checkpoint": {"player": [215, -124, 1.5708], "in": "ride", "cars": {"ride": [215, -126, 1.5708]}, "allies": {"ellie": [213, -128, 1.5708]}}},
+        {"type": "scripted_event", "event": "flip", "car": "ride", "to": [401, 103], "text": "", "say": ["ch1_p_11"]},
+        {"type": "escape_wanted", "text": "Run! Break their line of sight", "searchText": "Stay out of the blue cones", "heat": {"max": 2, "frozen": true, "cooldown": 10, "units": 2}, "stars": 2, "say": ["ch1_p_12"], "hints": ["search"], "checkpoint": {"player": [412, 112, 1.0], "allies": {"ellie": [414, 112, 1.0]}}},
+        {"type": "go_to", "x": 455, "z": 154, "r": 2.4, "foot": true, "text": "Get to the Driftwood Motel", "heat": {"max": 0, "frozen": true}, "say": ["ch1_p_13"]},
+        {"type": "cutscene", "scene": "p_end"}
+      ]
+    },
+    "m1": {
+      "number": "Mission 1",
+      "title": "Grease & Gasoline",
+      "as": "mathew",
+      "reward": 2000,
+      "perk": "Big Lou answers your calls.",
+      "toughness": 0.45,
+      "start": {"x": 449, "z": 373.5, "r": 2.2, "blurb": "Mathew's car is hidden by the beach road, south Driftwood."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [443.5, 366, -1.5708]}
+      },
+      "groups": {
+        "rival": [{"type": "muscle_car", "paint": "#3b0f16", "at": [452, 185, -1.5708], "band": 0.9}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m1_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [447.6, 370.4, -2.9], "cars": {"ride": true}, "worn": {"ride": 57}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the muscle car", "hints": ["phone"]},
+        {"type": "respray_car", "car": "ride", "need": "ride", "zone": "driftwood_garage", "text": "Take the car to Big Lou's Garage. Repair and respray it", "heat": {"min": 2, "max": 2, "frozen": true, "units": 2}, "stars": 2, "units": [[430, 292, 0]], "say": ["ch1_m1_04", "ch1_m1_05", "ch1_m1_06"], "hints": ["respray"], "checkpoint": {"player": [442, 362, -1.5708], "in": "ride", "cars": {"ride": true}, "worn": {"ride": 57}}},
+        {"type": "go_to", "x": 300, "z": 281, "r": 20, "in": "ride", "need": "ride", "text": "Outrun the Syndicate car", "heat": {"max": 0, "frozen": true}, "stars": 0, "chasers": ["rival"], "say": ["ch1_m1_07", "ch1_m1_08", "ch1_m1_09", "ch1_m1_10"], "checkpoint": {"player": [408, 186, -1.5708], "in": "ride", "cars": {"ride": [408, 185, -1.5708]}}},
+        {"type": "go_to", "x": 440, "z": 315, "r": 18, "in": "ride", "need": "ride", "text": "Outrun the Syndicate car"},
+        {"type": "go_to", "x": 529, "z": 225, "r": 18, "in": "ride", "need": "ride", "text": "Outrun the Syndicate car"},
+        {"type": "go_to", "x": 466, "z": 168, "r": 7, "stop": 5, "in": "ride", "need": "ride", "clear": "rival", "clearSay": "ch1_m1_11", "clearText": "Lose the Syndicate car, or wreck it", "text": "Drive back to the Driftwood Motel"},
+        {"type": "cutscene", "scene": "m1_end"}
+      ]
+    },
+    "m2": {
+      "number": "Mission 2",
+      "title": "Neon Shakedown",
+      "as": "mathew",
+      "reward": 3500,
+      "unlocks": ["smg"],
+      "perk": "Unlocked: Micro-SMG",
+      "toughness": 0.5,
+      "start": {"x": 330, "z": -141, "r": 2.2, "blurb": "Meet Ellie on Deco Street, Coral Strip."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [318, -137.4, 1.5708]}
+      },
+      "groups": {
+        "guards": [{"x": 423, "z": -105, "yaw": -1.5708}, {"x": 417, "z": -94.6, "yaw": -1.9}, {"x": 427.4, "z": -88.6, "yaw": -1.2}],
+        "lounge": [{"x": 436, "z": -97, "yaw": -1.5708}, {"x": 432, "z": -101.5, "yaw": -1.5708, "gun": "rifle"}, {"x": 432.4, "z": -91.4, "yaw": -1.5708}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m2_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [330.6, -141.6, 0.6], "cars": {"ride": true}, "allies": {"ellie": [329.4, -140, 2.5]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": 400.5, "z": -96, "r": 7, "stop": 3, "in": "ride", "need": "ride", "text": "Park outside Halvorsen's beach villa"},
+        {"type": "switch_character", "to": "ellie", "need": "ride", "text": "Switch to Ellie: hold [M] E R", "say": ["ch1_m2_06"], "hints": ["crew"], "posts": {"ellie": [408.4, -103, 1.5708]}, "checkpoint": {"player": [402, -90, 1.5708], "in": "ride", "cars": {"ride": [400.5, -96, 2.7]}, "allies": {"ellie": [404, -98, 1.5708]}}},
+        {"type": "kill_enemies", "groups": ["guards"], "alert": false, "waves": [["lounge"]], "overlap": 1, "text": "Clear out the Syndicate guards", "say": ["ch1_m2_07"], "hints": ["weapons", "crouch"], "checkpoint": {"as": "ellie", "player": [408.4, -103, 1.5708], "cars": {"ride": [400.5, -96, 2.7]}}},
+        {"type": "go_to", "x": 436.1, "z": -90, "r": 1.6, "foot": true, "text": "Take the ledger from the safe", "say": ["ch1_m2_08"]},
+        {"type": "go_to", "x": 404.6, "z": -97, "r": 3.6, "foot": true, "text": "Run back to the car", "heat": {"min": 2, "max": 2, "frozen": true}, "stars": 2, "units": [[372, -150, 0.4], [428, -55, -2.6]], "say": ["ch1_m2_09", "ch1_m2_10"]},
+        {"type": "switch_character", "to": "mathew", "seat": "ride", "text": "Switch to Mathew at the wheel: hold M [E] R"},
+        {"type": "escape_wanted", "need": "ride", "text": "Lose the police", "searchText": "Keep out of sight", "heat": {"max": 2, "frozen": true, "cooldown": 12, "units": 2}, "stars": 2, "say": ["ch1_m2_11"], "allies": {"ellie": "last"}, "checkpoint": {"player": [402, -90, 1.5708], "in": "ride", "cars": {"ride": [400.5, -96, 2.7]}, "allies": {"ellie": [404, -98, 1.5708]}}},
+        {"type": "go_to", "x": 466, "z": 168, "r": 7, "stop": 5, "in": "ride", "need": "ride", "text": "Take the ledger to the Driftwood Motel", "heat": {"max": 0, "frozen": true}, "say": ["ch1_m2_12"]},
+        {"type": "cutscene", "scene": "m2_end"}
+      ]
+    },
+    "m3": {
+      "number": "Mission 3",
+      "title": "Pier 9 Pro",
+      "as": "mathew",
+      "reward": 5000,
+      "unlocks": ["shotgun"],
+      "perk": "Unlocked: Pump Shotgun and Ray's houseboat",
+      "toughness": 0.45,
+      "start": {"x": 474, "z": 157, "r": 2.1, "blurb": "Pick up Ellie at the Driftwood Motel."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [466, 167, 1.5708]},
+        "boat": {"type": "speedboat", "at": [-153, 425, 0.16], "parked": true},
+        "gate1": {"type": "sedan", "paint": "#17181a", "at": [-140, 340, 1.2]},
+        "gate2": {"type": "sedan", "paint": "#17181a", "at": [-122, 342, -1.9]}
+      },
+      "groups": {
+        "pier1": [{"x": -135, "z": 352}, {"x": -131.5, "z": 350}, {"x": -133, "z": 347}],
+        "pier2": [{"x": -134, "z": 350, "gun": "rifle"}, {"x": -131, "z": 347}, {"x": -136, "z": 347}],
+        "pier3": [{"x": -133, "z": 350, "gun": "rifle"}, {"x": -135, "z": 346, "gun": "shotgun"}],
+        "boats": [{"type": "speedboat", "at": [-137, 458, -1.4]}, {"type": "speedboat", "at": [-126, 449, -1.2]}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m3_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [471.4, 156.4, 0.9], "cars": {"ride": true}, "allies": {"ellie": [473, 157.4, -2.2]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": -126, "z": 341, "r": 10, "stop": 5, "in": "ride", "need": "ride", "text": "Drive to Pier 9 in Port Solara"},
+        {"type": "go_to", "x": -144, "z": 418.4, "r": 2.6, "foot": true, "text": "Find Ray Mercer at the end of the pier", "cars": {"boat": true}, "say": ["ch1_m3_04"], "checkpoint": {"player": [-130.6, 349, 0], "cars": {"ride": [-121, 340.6, 1.5708]}, "allies": {"ellie": [-132.4, 348, 0]}}},
+        {"type": "cutscene", "scene": "m3_ray", "groups": ["pier1"], "cars": {"gate1": true, "gate2": true}, "allies": {"ray": [-143.4, 421.4, 3.2]}},
+        {"type": "protect_ally", "ally": "ray", "leash": 62, "groups": ["pier1"], "waves": [["pier2"], ["pier3"]], "overlap": 1, "text": "Protect Ray", "say": ["ch1_m3_11"], "hints": ["crouch"], "cars": {"boat": true, "gate1": true, "gate2": true}, "posts": {"ray": [-144.4, 421.6, 3.1416]}, "checkpoint": {"player": [-143.8, 418.6, 3.1416], "allies": {"ellie": [-141.4, 419, 3.1416], "ray": [-144.4, 421.6, 3.1416]}}},
+        {"type": "enter_vehicle", "car": "boat", "need": "boat", "text": "Get to Ray's speedboat", "posts": {"ray": null}, "say": ["ch1_m3_12"]},
+        {"type": "boat_escape", "in": "boat", "need": "boat", "r": 17, "text": "Lose them up the Solara River", "chasers": ["boats"], "say": ["ch1_m3_13", "ch1_m3_14", "ch1_m3_15"], "path": [[-172, 456], [-232, 470], [-340, 402], [-440, 300], [-460, 190], [-445, 108], [-404, 22], [-330, -12], [-262, -60], [-250, -110], [-268, -138], [-330, -150], [-376, -150]], "checkpoint": {"player": [-143.8, 418.6, 3.1416], "in": "boat", "cars": {"boat": true}, "allies": {"ellie": [-141.4, 419, 3.1416], "ray": [-144.4, 421.6, 3.1416]}}},
+        {"type": "cutscene", "scene": "m3_end"}
+      ]
+    },
+    "m4": {
+      "number": "Mission 4",
+      "title": "Badge & Bribe",
+      "as": "mathew",
+      "reward": 6500,
+      "perk": "Agent Hale knows your face.",
+      "start": {"x": -14, "z": -53, "r": 1.9, "blurb": "Meet the crew on Market Street, Bayview Core."},
+      "vehicles": {
+        "ride": {"owner": "mathew", "at": [18.6, -52.9, 1.5708]}
+      },
+      "groups": {
+        "plaza": [{"x": 70, "z": 57.6}, {"x": 76, "z": 56.8}, {"x": 82, "z": 58}, {"x": 73, "z": 51.6, "gun": "rifle"}],
+        "plaza2": [{"x": 92, "z": 56, "gun": "rifle"}, {"x": 95, "z": 53}]
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m4_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [-13.4, -53.2, 2.2], "cars": {"ride": true}, "allies": {"ellie": [-11.2, -52.8, -2.6], "ray": [-12.2, -54.6, 0.2]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get in the car"},
+        {"type": "go_to", "x": 38, "z": 56, "r": 7, "stop": 4, "in": "ride", "need": "ride", "text": "Park by the Federal Reserve"},
+        {"type": "go_to", "x": 47.6, "z": 56.6, "r": 2.2, "foot": true, "text": "Watch the handoff from the planters"},
+        {"type": "cutscene", "scene": "m4_handoff"},
+        {"type": "kill_enemies", "groups": ["plaza"], "waves": [["plaza2"]], "text": "Fight your way out of the plaza", "heat": {"min": 3, "max": 3, "frozen": true, "pursuit": true}, "stars": 3, "say": ["ch1_m4_12"], "checkpoint": {"player": [48.4, 56.6, 1.5708], "cars": {"ride": [38, 56, 3.1416]}, "allies": {"ellie": [47, 55.2, 1.5708], "ray": [46.8, 57.6, 1.5708]}}},
+        {"type": "enter_vehicle", "car": "ride", "need": "ride", "text": "Get back to the car", "heat": {"min": 3, "max": 3, "frozen": true}, "stars": 3, "say": ["ch1_m4_13"], "checkpoint": {"player": [43, 56, -1.5708], "cars": {"ride": [38, 56, 3.1416]}, "allies": {"ellie": [43, 54.6, -1.5708], "ray": [43, 57.4, -1.5708]}}},
+        {"type": "go_to", "x": -113, "z": 188, "r": 20, "in": "ride", "need": "ride", "text": "Break out over the Port Bridge", "say": ["ch1_m4_14"]},
+        {"type": "escape_wanted", "need": "ride", "text": "Lose the Task Force", "searchText": "Keep out of sight", "heat": {"max": 2, "frozen": true, "cooldown": 12, "units": 2}, "stars": 2, "say": ["ch1_m4_15", "ch1_m4_16"], "checkpoint": {"player": [-108, 188, 0], "in": "ride", "cars": {"ride": [-113, 186, 0]}, "allies": {"ellie": [-110, 186, 0], "ray": [-110, 184, 0]}}},
+        {"type": "cutscene", "scene": "m4_end", "heat": {"max": 0, "frozen": true}}
+      ]
+    },
+    "m5": {
+      "number": "Mission 5",
+      "title": "Highway 101 Breakout",
+      "as": "mathew",
+      "reward": 10000,
+      "perk": "Chapter 1 complete. Riverbend is home now.",
+      "start": {"x": 474, "z": 157, "r": 2.1, "blurb": "The crew is at the Driftwood Motel."},
+      "vehicles": {
+        "semi": {"type": "semi_truck", "at": [447.6, 223.8, -1.5708]},
+        "block1": {"type": "sedan", "paint": "#17181a", "at": [455, 177, 1.3]},
+        "block2": {"type": "sedan", "paint": "#17181a", "at": [486, 176, -1.2]}
+      },
+      "groups": {
+        "lot1": [{"x": 457, "z": 180.5}, {"x": 489, "z": 179.5}, {"x": 470, "z": 183}],
+        "lot2": [{"x": 437, "z": 171, "gun": "shotgun"}, {"x": 503, "z": 176}, {"x": 498, "z": 183, "gun": "rifle"}],
+        "lot3": [{"x": 472, "z": 189, "gun": "rifle"}, {"x": 440, "z": 184}],
+        "barricade": []
+      },
+      "stages": [
+        {"type": "cutscene", "scene": "m5_open", "heat": {"max": 0, "frozen": true}, "stars": 0, "checkpoint": {"player": [468, 157, 0.7], "cars": {"block1": true, "block2": true}, "allies": {"ellie": [469.8, 156.6, -0.3], "ray": [469.4, 158.8, -2.6]}}},
+        {"type": "kill_enemies", "groups": ["lot1"], "waves": [["lot2"], ["lot3"]], "text": "Fight your way out of the motel", "say": ["ch1_m5_07"]},
+        {"type": "go_to", "x": 440, "z": 224, "r": 4, "foot": true, "text": "Get to Key Salvage", "heat": {"min": 3, "max": 3, "frozen": true}, "stars": 3, "cars": {"semi": true}, "say": ["ch1_m5_08"], "checkpoint": {"player": [466, 172, 0], "allies": {"ellie": [467.6, 170.6, 0], "ray": [464.4, 170.6, 0]}}},
+        {"type": "enter_vehicle", "car": "semi", "need": "semi", "text": "Steal the armoured rig", "say": ["ch1_m5_09"]},
+        {"type": "go_to", "x": 402, "z": 104, "r": 20, "in": "semi", "need": "semi", "text": "Take Highway 101 north", "say": ["ch1_m5_10"], "checkpoint": {"player": [442, 222, -1.5708], "in": "semi", "cars": {"semi": [447.6, 223.8, -1.5708]}, "allies": {"ellie": [443, 226, -1.5708], "ray": [443, 221, -1.5708]}}},
+        {"type": "go_to", "x": 291, "z": -93, "r": 17, "in": "semi", "need": "semi", "text": "Smash through the barricade", "say": ["ch1_m5_11", "ch1_m5_12"], "barricade": {"at": [331, -35.6], "yaw": -2.46, "half": 8, "lines": [{"side": "police", "type": "police_cruiser", "back": 0}, {"side": "gang", "type": "sedan", "paint": "#17181a", "back": 17}]}},
+        {"type": "go_to", "x": -235.5, "z": -215.6, "r": 20, "in": "semi", "need": "semi", "text": "Follow Highway 101 across the river bridge", "say": ["ch1_m5_13"], "checkpoint": {"player": [282, -105, -2.2], "in": "semi", "cars": {"semi": [278, -109, -2.2]}, "allies": {"ellie": [280, -100, 0], "ray": [284, -104, 0]}}},
+        {"type": "go_to", "x": -363, "z": -243, "r": 8, "stop": 6, "in": "semi", "need": "semi", "text": "Hide the rig at the Riverbend repair barn", "heat": {"max": 0, "frozen": true}, "stars": 0, "say": ["ch1_m5_14", "ch1_m5_15", "ch1_m5_16"]},
+        {"type": "cutscene", "scene": "m5_end"}
+      ]
+    }
+  },
+  "cutscenes": {
+    "intro": {
+      "once": true,
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [479, 246.4, 1.35], "ellie": [481, 246.9, -1.85]},
+      "shots": [
+        {"high": true, "dip": true, "fov": 54, "time": 25, "rail": [[470, 62, -330], [400, 52, -215], [340, 70, -70], [190, 108, 60], [40, 116, 190], [-90, 86, 390], [60, 72, 470], [290, 60, 370], [420, 34, 262]], "look": [[350, 24, -240], [312, 22, -150], [210, 34, -60], [20, 40, -50], [-170, 12, 250], [-240, 14, 315], [10, 6, 330], [400, 4, 250], [482, 2, 215]], "lines": ["ch1_i_01", "ch1_i_02", "ch1_i_03", "ch1_i_04"]},
+        {"dip": true, "rail": [[470, 2.4, 236], [473.4, 1.9, 241]], "look": [[481, 1.3, 247], [480.4, 1.4, 246.8]], "fov": 44, "lines": ["ch1_i_05"]},
+        {"on": "mathew", "angle": -0.5, "angleTo": -0.35, "dist": 1.9, "height": 1.66, "lines": ["ch1_i_06"]},
+        {"on": "ellie", "angle": 0.45, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_i_07"]},
+        {"on": ["mathew", "ellie"], "angle": 3.0, "angleTo": 3.2, "dist": 3.4, "height": 1.7, "lines": ["ch1_i_08"]}
+      ]
+    },
+    "p_end": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [456, 156.6, 0.5], "ellie": [457.6, 157.6, -2.2]},
+      "shots": [
+        {"rail": [[478, 6, 176], [470, 3.2, 169]], "look": [[468, 3, 150], [458, 1.4, 156]], "time": 2.6},
+        {"on": ["mathew", "ellie"], "angle": 0.1, "angleTo": 0.3, "dist": 3.0, "height": 1.7, "lines": ["ch1_p_14"]},
+        {"on": "ellie", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_p_15"]},
+        {"on": "mathew", "angle": -0.5, "angleTo": -0.35, "dist": 1.9, "height": 1.66, "lines": ["ch1_p_16"]},
+        {"on": ["mathew", "ellie"], "angle": 0.3, "angleTo": 0.1, "dist": 3.4, "height": 1.7, "lines": ["ch1_p_17"]}
+      ]
+    },
+    "m1_open": {
+      "people": ["mathew"],
+      "place": {"mathew": [447.6, 370.4, -2.9]},
+      "shots": [
+        {"rail": [[466, 5, 384], [458, 3, 378]], "look": [[444, 1, 366], [445, 1.2, 367]], "lines": ["ch1_m1_01"]},
+        {"on": "mathew", "angle": 0.5, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m1_02"]},
+        {"rail": [[439, 1.5, 361], [438, 1.8, 363.5]], "look": [[443.5, 0.8, 366], [444.5, 0.9, 366.6]], "lines": ["ch1_m1_03"]}
+      ]
+    },
+    "m1_end": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [464.4, 158, 0.9], "ellie": [466, 159, -2.2]},
+      "shots": [
+        {"rail": [[479, 2.6, 174], [474, 1.9, 169]], "look": [[466, 1.1, 162], [465.4, 1.4, 159]], "lines": ["ch1_m1_12"]},
+        {"on": "mathew", "angle": -0.4, "angleTo": -0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m1_13"]},
+        {"on": "ellie", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m1_14"]},
+        {"on": ["mathew", "ellie"], "angle": 0.2, "angleTo": 0.35, "dist": 3.0, "height": 1.7, "lines": ["ch1_m1_15"]},
+        {"on": "ellie", "angle": -0.35, "angleTo": -0.2, "dist": 1.7, "height": 1.66, "lines": ["ch1_m1_16"]}
+      ]
+    },
+    "m2_open": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [330.6, -141.6, -0.6], "ellie": [329.4, -140, 2.5]},
+      "shots": [
+        {"rail": [[352, 9, -122], [345, 5, -128]], "look": [[330, 6, -150], [331, 2.5, -142]], "time": 2.4},
+        {"on": ["ellie", "mathew"], "angle": 0.2, "angleTo": 0.4, "dist": 3.0, "height": 1.7, "lines": ["ch1_m2_01"]},
+        {"on": "mathew", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m2_02"]},
+        {"on": "ellie", "angle": -0.4, "angleTo": -0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m2_03"]},
+        {"on": ["ellie", "mathew"], "angle": 0.5, "angleTo": 0.2, "dist": 3.2, "height": 1.7, "lines": ["ch1_m2_04", "ch1_m2_05"]}
+      ]
+    },
+    "m2_end": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [464.4, 158, 0.9], "ellie": [466, 159, -2.2]},
+      "shots": [
+        {"on": "ellie", "angle": 0.4, "angleTo": 0.25, "dist": 1.9, "height": 1.66, "lines": ["ch1_m2_13"]},
+        {"on": "mathew", "angle": -0.4, "angleTo": -0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m2_14"]},
+        {"on": "ellie", "angle": -0.3, "angleTo": -0.2, "dist": 1.7, "height": 1.66, "lines": ["ch1_m2_15"]},
+        {"on": ["mathew", "ellie"], "angle": 0.15, "angleTo": 0.45, "dist": 3.2, "height": 1.7, "lines": ["ch1_m2_16", "ch1_m2_17"]}
+      ]
+    },
+    "m3_open": {
+      "people": ["mathew", "ellie"],
+      "place": {"mathew": [471.4, 156.4, 0.9], "ellie": [473, 157.4, -2.2]},
+      "shots": [
+        {"on": ["mathew", "ellie"], "angle": 0.1, "angleTo": 0.3, "dist": 3.0, "height": 1.7, "lines": ["ch1_m3_01"]},
+        {"on": "ellie", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_02"]},
+        {"on": "mathew", "angle": -0.4, "angleTo": -0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_03"]}
+      ]
+    },
+    "m3_ray": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-143.6, 418, 0.25], "ellie": [-145.2, 417.6, 0.4], "ray": [-143.4, 421.4, 3.2]},
+      "shots": [
+        {"rail": [[-158, 7, 404], [-153, 3.4, 410]], "look": [[-130, 2.5, 425], [-141, 1.6, 420]], "time": 2.4, "lines": []},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_05"]},
+        {"on": "ellie", "angle": 0.3, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_06"]},
+        {"on": "ray", "angle": -0.25, "angleTo": -0.15, "dist": 1.6, "height": 1.66, "lines": ["ch1_m3_07"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.25, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_08"]},
+        {"rail": [[-139.8, 2.4, 423.5], [-140.6, 2.2, 422.5]], "look": [[-134, 1, 352], [-134, 1, 352]], "fov": 26, "lines": ["ch1_m3_09"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.4, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_10"]}
+      ]
+    },
+    "m3_end": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-385.9, -134.6, 0.5], "ellie": [-386, -132.2, 1.6], "ray": [-384.2, -133, -1.9]},
+      "shots": [
+        {"rail": [[-372, 6, -158], [-376, 3.6, -150]], "look": [[-385, 1, -140], [-385, 1.4, -134]], "lines": ["ch1_m3_16"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_17"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_18"]},
+        {"on": "ray", "angle": -0.35, "angleTo": -0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m3_19"]},
+        {"on": "ellie", "angle": 0.3, "angleTo": 0.4, "dist": 1.7, "height": 1.66, "lines": ["ch1_m3_20"]},
+        {"on": ["mathew", "ellie", "ray"], "angle": 2.2, "angleTo": 2.6, "dist": 4, "height": 1.9, "lines": ["ch1_m3_21"]}
+      ]
+    },
+    "m4_open": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-13.4, -53.2, 2.2], "ellie": [-11.2, -52.8, -2.6], "ray": [-12.2, -54.6, 0.2]},
+      "shots": [
+        {"rail": [[-24, 3.4, -66], [-20, 2.4, -61]], "look": [[-12, 1.4, -53], [-12, 1.4, -53.4]], "lines": ["ch1_m4_01"]},
+        {"on": "ellie", "angle": 0.2, "angleTo": 0.35, "dist": 1.9, "height": 1.66, "lines": ["ch1_m4_02"]},
+        {"on": "mathew", "angle": -0.3, "angleTo": -0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m4_03"]},
+        {"on": ["mathew", "ellie", "ray"], "angle": 2.4, "angleTo": 2.1, "dist": 3.6, "height": 1.75, "lines": ["ch1_m4_04", "ch1_m4_05"]}
+      ]
+    },
+    "m4_handoff": {
+      "people": ["mathew", "ellie", "ray", "halvorsen", "hale"],
+      "place": {"mathew": [48.4, 56.6, 1.6], "ellie": [47, 55.2, 1.6], "ray": [46.8, 57.6, 1.6], "halvorsen": [65.2, 58.4, 1.75], "hale": [67.2, 58, -1.4]},
+      "props": [{"model": "briefcase", "x": 66.2, "z": 58.2, "yaw": 0.2}],
+      "shots": [
+        {"rail": [[47.4, 2.1, 58], [48.6, 2, 58]], "look": [[66, 1.2, 58], [66, 1.2, 58]], "fov": 30, "time": 2.6},
+        {"on": ["halvorsen", "hale"], "angle": 0.1, "angleTo": 0.3, "dist": 2.9, "height": 1.7, "lines": ["ch1_m4_06"]},
+        {"on": "hale", "angle": 0.35, "angleTo": 0.25, "dist": 1.9, "height": 1.66, "lines": ["ch1_m4_07"]},
+        {"on": "halvorsen", "angle": -0.35, "angleTo": -0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m4_08"]},
+        {"on": "hale", "angle": -0.2, "angleTo": -0.05, "dist": 1.5, "height": 1.66, "lines": ["ch1_m4_09"]},
+        {"on": "ray", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m4_10"]},
+        {"on": "hale", "angle": 0.2, "angleTo": 0.3, "dist": 1.7, "height": 1.66, "lines": ["ch1_m4_11"]}
+      ]
+    },
+    "m4_end": {
+      "people": ["mathew", "ellie", "ray"],
+      "shots": [
+        {"on": "car", "angle": 0.7, "angleTo": 1.3, "dist": 6.5, "height": 1.9, "aim": 0.9, "lines": ["ch1_m4_17", "ch1_m4_18"]},
+        {"on": "car", "angle": -0.6, "angleTo": -0.9, "dist": 5.4, "height": 1.3, "aim": 0.9, "lines": ["ch1_m4_19", "ch1_m4_20"]}
+      ]
+    },
+    "m5_open": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [468, 157, 0.7], "ellie": [469.8, 156.6, -0.3], "ray": [469.4, 158.8, -2.6]},
+      "shots": [
+        {"rail": [[500, 9, 184], [488, 5, 176]], "look": [[470, 2, 152], [468, 1.6, 156]], "lines": ["ch1_m5_01"]},
+        {"on": "ray", "angle": 0.3, "angleTo": 0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m5_02"]},
+        {"on": "ellie", "angle": 0.35, "angleTo": 0.25, "dist": 1.9, "height": 1.66, "lines": ["ch1_m5_03"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.2, "dist": 1.9, "height": 1.66, "lines": ["ch1_m5_04"]},
+        {"on": "mathew", "angle": -0.35, "angleTo": -0.25, "dist": 1.8, "height": 1.66, "lines": ["ch1_m5_05"]},
+        {"on": ["mathew", "ellie", "ray"], "angle": 2.6, "angleTo": 2.9, "dist": 4.2, "height": 1.9, "lines": ["ch1_m5_06"]}
+      ]
+    },
+    "m5_end": {
+      "people": ["mathew", "ellie", "ray"],
+      "place": {"mathew": [-361.6, -260.8, -2.9], "ellie": [-364.6, -261, 2.7], "ray": [-363, -264.4, 0]},
+      "props": [{"model": "plan_table", "x": -363, "z": -262.7}],
+      "shots": [
+        {"rail": [[-354.6, 3.4, -249.6], [-359.6, 2.3, -254.6]], "look": [[-363, 2, -261], [-363, 1.2, -262.6]], "lines": ["ch1_m5_17"]},
+        {"on": "ray", "angle": 0.35, "angleTo": 0.2, "dist": 2.0, "height": 1.66, "lines": ["ch1_m5_18"]},
+        {"on": "mathew", "angle": -0.45, "angleTo": -0.35, "dist": 1.9, "height": 1.66, "lines": ["ch1_m5_19"]},
+        {"rail": [[-362.2, 2.5, -261.4], [-362.7, 2.05, -262.1]], "look": [[-363, 0.9, -262.75], [-363, 0.9, -262.75]], "lines": ["ch1_m5_20"]},
+        {"on": "ellie", "angle": 0.4, "angleTo": 0.3, "dist": 1.9, "height": 1.66, "lines": ["ch1_m5_21"]},
+        {"on": "ray", "angle": -0.3, "angleTo": -0.15, "dist": 1.8, "height": 1.66, "lines": ["ch1_m5_22"]},
+        {"rail": [[-366.5, 2, -259.2], [-365.2, 1.8, -259.6]], "look": [[-363, 1.1, -262.8], [-363, 1.2, -262.6]], "lines": ["ch1_m5_23"]},
+        {"rail": [[-363, 2, -253], [-363, 9, -232]], "look": [[-363, 1.4, -262], [-363, 4, -262]], "time": 4.5}
+      ]
+    }
+  }
+}

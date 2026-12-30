@@ -7,6 +7,8 @@ const SIZE = { w: 1500, h: 1500 }; // One pixel per metre.
 const RATE = 1 / 14;
 const RANGE = 105; // Metres from the centre to the rim.
 const GPS = '#c98bff';
+const GOLD = '#ffc43d';
+const STAR_TAP = 26; // Pixels around a mission star that count as tapping it.
 const ARRIVED = 16;
 
 const WATER = '#1d4258';
@@ -76,6 +78,7 @@ export class Minimap {
     this.open = false;
     this.me = { x: 0, z: 0, yaw: 0 };
     this.car = null; // Position of the character's own car, for a blip.
+    this.story = null; // { start, goal, foes, friends }, set by MissionEngine. Each has x and z, or is null.
     this.zoom = 1;
     this.center = { x: AREA.x + AREA.w / 2, z: AREA.z + AREA.h / 2 };
     this.fingers = new Map();
@@ -165,6 +168,8 @@ export class Minimap {
       if (scene.state === 'search') this.drawCone(g, p);
       this.dot(g, p.x, p.z, p.air ? 6.5 : 5, scene.state === 'clear' ? '#5b9dff' : blink ? '#ff4a42' : '#4a8cff');
     }
+    for (const p of this.story?.foes ?? []) this.dot(g, p.x, p.z, 4.5, '#ff4a42');
+    for (const p of this.story?.friends ?? []) this.dot(g, p.x, p.z, 4.5, '#5be08a');
     for (const w of scene.witnesses) this.dot(g, w.x, w.z, 5 + blink * 2, '#ff3b36');
     // Letters and pins stay upright, and pins stick to the rim.
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -176,15 +181,36 @@ export class Minimap {
     this.drawPlaces(g, (x, z) => project(x, z), px * 0.055);
     if (this.waypoint) {
       let [x, y] = project(this.waypoint.x, this.waypoint.z);
-      const d = Math.hypot(x - px / 2, y - px / 2);
-      const rim = px * 0.44;
-      if (d > rim) {
-        x = px / 2 + ((x - px / 2) / d) * rim;
-        y = px / 2 + ((y - px / 2) / d) * rim;
-      }
+      [x, y] = this.toRim(x, y, px);
       this.badge(g, x, y, '', GPS, px * 0.05);
     }
+    this.drawStory(g, (x, z) => this.toRim(...project(x, z), px), px * 0.075);
     this.arrow(g, cx, cy, scene.yaw - scene.heading, px * 0.075);
+  }
+
+  // Keeps far pins visible at the edge of the round map.
+  toRim(x, y, px) {
+    const d = Math.hypot(x - px / 2, y - px / 2);
+    const k = Math.min(1, (px * 0.44) / (d || 1));
+    return [px / 2 + (x - px / 2) * k, px / 2 + (y - px / 2) * k];
+  }
+
+  // A star for the next mission, a gold pin for the current objective.
+  drawStory(g, project, r) {
+    const { start, goal } = this.story ?? {};
+    if (goal) this.badge(g, ...project(goal.x, goal.z), '', GOLD, r * 0.62);
+    if (!start) return;
+    const [x, y] = project(start.x, start.z);
+    this.dot(g, x, y, r * 1.25, '#17181a');
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5;
+      const k = r * (i % 2 ? 0.45 : 1.08);
+      g.lineTo(x + Math.sin(a) * k, y - Math.cos(a) * k);
+    }
+    g.closePath();
+    g.fillStyle = GOLD;
+    g.fill();
   }
 
   drawRoute(g, width) {
@@ -423,13 +449,17 @@ export class Minimap {
     }
     this.drawPlaces(g, project, 7 + this.zoom * 1.3);
     if (this.waypoint) this.badge(g, ...project(this.waypoint.x, this.waypoint.z), '', GPS, 8);
+    this.drawStory(g, project, 11 + this.zoom);
     this.arrow(g, ...project(this.me.x, this.me.z), Math.PI - this.me.yaw, 11);
   }
 
   tap(e) {
     const { x, z } = this.toMap(e.clientX, e.clientY);
     const onPin = this.waypoint && Math.hypot(this.waypoint.x - x, this.waypoint.z - z) * this.scale < 24;
-    this.setWaypoint(onPin ? null : { x, z });
+    // A tap on the star routes to the mission exactly.
+    const start = this.story?.start;
+    const onStar = start && Math.hypot(start.x - x, start.z - z) * this.scale < STAR_TAP;
+    this.setWaypoint(onPin ? null : onStar ? { x: start.x, z: start.z } : { x, z });
     this.drawFull();
   }
 }

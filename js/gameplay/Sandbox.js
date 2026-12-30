@@ -17,6 +17,9 @@ export class Sandbox {
     const { scene, assets, world, city, player, vehicles, rig, camera, bubble, action, hud, input, minimap } = game;
     Object.assign(this, { ...game, data, actions });
     this.stats = { best: 0, jacked: 0, robbed: 0 };
+    this.campaign = { done: [], seen: [] }; // Missions passed, and scenes that play only once.
+    this.story = null; // MissionEngine, which also sets onSwitch.
+    this.onSwitch = null;
     this.markers = new ZoneMarkers(scene, world);
     action.events = {
       jacked: () => { this.stats.jacked++; },
@@ -27,7 +30,8 @@ export class Sandbox {
       player, action, bubble, rig, camera, data: data.crew,
       events: {
         blocked: actions.flash,
-        depart: () => {
+        depart: (id) => {
+          this.onSwitch?.depart(id);
           hud.closeOverlays();
           this.economy.close();
           input.clear();
@@ -72,18 +76,25 @@ export class Sandbox {
       world, player, vehicles, action, rig, panel: hud.shop, prices: data.economy, weapons: data.weapons,
       actions: { flash: actions.flash, save: () => this.save(), openCrew: () => hud.crewWheel.show() },
     });
+    this.economy.stranger = ({ needs, owner }) => Boolean(needs) && !this.campaign.done.includes(needs) && this.crew.active !== owner;
     this.phone = new BurnerPhone(document.getElementById('phone'), this.members, data.economy.delivery, {
       onCrew: (id) => this.callCrew(id),
       onLou: () => this.callLou(),
       onSave: () => {
         const saved = this.save();
-        this.phone.say(saved ? 'Progress saved.' : 'This browser is blocking saves.');
-        actions.flash(saved ? 'Game saved' : 'This browser is blocking saves');
+        const problem = this.story?.running ? 'Not during a mission' : 'This browser is blocking saves';
+        this.phone.say(saved ? 'Progress saved.' : `${problem}.`);
+        actions.flash(saved ? 'Game saved' : problem);
       },
       onCustomize: () => {
         this.phone.close();
         hud.editor.open();
       },
+      onGps: () => {
+        const where = this.story.running ? 'Finish this job first.' : this.story.routeToNext();
+        this.phone.say(where ? `${where}${this.story.running ? '' : ' Follow the purple line.'}` : 'No more jobs for now.');
+      },
+      log: () => this.story?.log() ?? [],
       stats: () => [
         ['Cash', `$${action.state.cash.toLocaleString('en-US')}`], ['Highest wanted level survived', '★'.repeat(this.stats.best) || 'None'],
         ['Vehicles jacked', this.stats.jacked], ['Stores robbed', this.stats.robbed],
@@ -101,6 +112,10 @@ export class Sandbox {
         action.paused.delete('editor');
         hud.setDriving(player.vehicle);
       }
+    };
+    hud.onGuide = (open) => {
+      input.clear();
+      action.paused[open ? 'add' : 'delete']('guide');
     };
     this.minimap = minimap;
     this.restore();
@@ -128,6 +143,18 @@ export class Sandbox {
     };
   }
 
+  // The story moves the picture to a character standing at a given spot.
+  takeOver(id, x, z, yaw) {
+    const { crew, action } = this;
+    crew.store();
+    crew.member.health = action.state.config.max;
+    Object.assign(crew.members[id], { x, z, yaw, y: undefined });
+    crew.become(id);
+    this.stickUps.reset();
+    this.actions.settle(yaw);
+    this.showCharacter();
+  }
+
   // --- Phone calls -----------------------------------------------------------
 
   callCrew(id) {
@@ -145,6 +172,10 @@ export class Sandbox {
   // Big Lou leaves Mathew's car by the road, out of sight.
   callLou() {
     const { phone, player, vehicles, action, data } = this;
+    if (this.story.running) {
+      phone.say('Big Lou: "You are on a job, pal. Finish it, then call me."');
+      return;
+    }
     const car = vehicles.personal('mathew');
     if (player.vehicle === car) {
       phone.say('Big Lou: "You are sitting in it, pal."');
@@ -192,10 +223,10 @@ export class Sandbox {
 
   // --- Saving ----------------------------------------------------------------
 
-  // Returns true if progress was stored.
-  save() {
+  // Returns true if progress was stored. Mid-mission progress is not kept, unless forced.
+  save(forced = false) {
     const { action, crew, vehicles, data } = this;
-    if (action.ending || crew.flight || this.erased) return false;
+    if (action.ending || crew.flight || this.erased || (this.story?.running && !forced)) return false;
     const { state, combat } = action;
     const cars = {};
     for (const { id } of this.members) {
@@ -205,6 +236,7 @@ export class Sandbox {
     return writeSave({
       cash: state.cash, stats: this.stats, crew: crew.snapshot(), cars, paintSet: data.economy.garage.paints.length,
       weapons: Object.fromEntries(combat.owned), weapon: combat.current,
+      campaign: this.campaign,
     });
   }
 
@@ -212,6 +244,7 @@ export class Sandbox {
     const { data: saved, problem } = readSave();
     if (problem) this.actions.flash(problem);
     const { action, crew, vehicles, data } = this;
+    this.fresh = !saved;
     if (saved) {
       const { state, combat } = action;
       state.cash = Math.round(number(saved.cash, state.cash, 0, 1e9));
@@ -232,6 +265,10 @@ export class Sandbox {
         combat.owned.set(id, { mag: number(ammo?.mag, 0, 0, spec.mag ?? 0), reserve: number(ammo?.reserve, 0, 0, spec.max ?? 0) });
       }
       if (combat.owned.has(saved.weapon)) combat.current = saved.weapon;
+      for (const key of ['done', 'seen']) {
+        const list = saved.campaign?.[key];
+        if (Array.isArray(list)) this.campaign[key] = [...new Set(list.filter((id) => typeof id === 'string'))];
+      }
     }
     crew.become(crew.active);
     vehicles.stream(null); // Creates the personal cars.
@@ -249,6 +286,7 @@ export class Sandbox {
     this.erased = true;
     eraseSave();
     this.hud.editor.erase();
+    this.hud.choose('hints', 'on');
     window.location.reload();
   }
 
@@ -278,7 +316,7 @@ export class Sandbox {
 
   render(time) {
     const { x, z } = this.camera.position;
-    this.markers.render(x, z, time, this.economy.open);
+    this.markers.render(x, z, time, this.story?.cutscene.playing ? 'all' : this.economy.open);
     const own = this.vehicles.personal(this.crew.active);
     this.minimap.car = own && own !== this.player.vehicle ? own.physics : null;
   }

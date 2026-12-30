@@ -21,6 +21,7 @@ export const STATUS_MARKUP = `
     <button id="weapon" class="glass" type="button" aria-label="Weapons"><span class="icon"></span><b></b></button>
   </div>
   <div id="banners">
+    <div id="objective" role="status"></div>
     <div id="dispatch" role="status"><b></b> <span></span></div>
     <div id="progress"><span></span><i><u></u></i></div>
     <div id="district" class="glass" role="status"></div>
@@ -35,7 +36,7 @@ export class StatusHud {
     this.el = {
       health: root.querySelector('.health i'), armor: root.querySelector('.armor i'), focus: root.querySelector('.focus i'),
       cash: $('cash'), who: $('who'), progress: $('progress'), stars: $('stars'), icon: $('weapon').children[0], ammo: $('weapon').children[1],
-      dispatch: $('dispatch'), subtitle: $('subtitle'), district: $('district'), warning: $('warning'),
+      dispatch: $('dispatch'), subtitle: $('subtitle'), district: $('district'), warning: $('warning'), objective: $('objective'),
       ending: $('ending'), crosshair: $('crosshair'), lock: $('lock'), hurt: $('hurt'),
     };
     this.tint = $('focus-tint');
@@ -69,6 +70,14 @@ export class StatusHud {
   setCharacter(letters, active) {
     this.el.who.innerHTML = letters.map((l, i) => (i === active ? `<b>[${l}]</b>` : l)).join(' ');
     this.shown.armor = null; // The bar's full length may differ.
+  }
+
+  // What the mission wants right now. null hides it.
+  setObjective(text) {
+    this.set('objective', text, (v) => {
+      if (v) this.el.objective.textContent = v;
+      this.el.objective.classList.toggle('show', Boolean(v));
+    });
   }
 
   // share: 0..1. text null hides the bar.
@@ -114,6 +123,10 @@ export class StatusHud {
     this.el.subtitle.children[0].textContent = `${speaker}:`;
     this.el.subtitle.children[1].textContent = text;
     this.flashOn('subtitle', seconds);
+  }
+
+  hideSubtitle() {
+    this.el.subtitle.classList.remove('show');
   }
 
   showDistrict(name) {

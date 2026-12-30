@@ -4,7 +4,7 @@
   --text: #eef3fa;
   --text-dim: #a9b6c8;
   --danger: #ff6b6b;
-  --status: 158px; /* Width of the top-right status block */
+  --status: 178px; /* Width of the top-right status block */
   --edge-top: calc(12px + env(safe-area-inset-top));
   --edge-right: calc(12px + env(safe-area-inset-right));
   --edge-bottom: calc(12px + env(safe-area-inset-bottom));
@@ -331,18 +331,19 @@ button {
 #cash { color: #6fdc85; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
 #hud #who {
   position: relative;
-  min-width: 0;
-  min-height: 24px;
-  padding: 0 7px;
-  border: 1px solid var(--glass-border);
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  min-width: 86px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 196, 61, 0.5);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.1);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: 15px;
+  letter-spacing: 0.04em;
   touch-action: none;
 }
 
-#who::after { position: absolute; inset: -12px -10px -8px; content: ""; } /* Thumb-sized target */
+#who::after { position: absolute; inset: -14px -14px -10px -12px; content: ""; } /* Thumb-sized target: about 112 x 58 */
 #who b { color: #ffc43d; }
 #stars { display: flex; justify-content: flex-end; gap: 1px; font-size: 18px; line-height: 1.1; }
 #stars span { color: rgba(255, 255, 255, 0.28); text-shadow: 0 0 2px #000; }
@@ -539,6 +540,7 @@ button {
 .legend p { margin: 0 0 2px; color: var(--text-dim); font-size: 10px; }
 .legend span { display: flex; align-items: center; gap: 8px; }
 .legend svg { width: 18px; height: 16px; }
+.legend .story { color: #ffc43d; font-weight: 700; }
 .legend .safehouse svg { fill: #5be08a; }
 .legend .garage svg { fill: #ffb02e; }
 .legend .guns svg { fill: #ff7a5c; }
@@ -554,7 +556,7 @@ button {
   display: grid;
   grid-template: auto 1fr / 1.12fr 1fr;
   gap: 8px;
-  width: min(560px, 62vw); /* Ends before the ERR button. */
+  width: min(540px, 60vw); /* Ends before the ERR button. */
   padding: 10px;
   background: rgba(10, 16, 26, 0.93);
 }
@@ -637,6 +639,14 @@ button {
   line-height: 1.2;
 }
 
+#phone .log { margin: 0 0 5px; padding: 5px 10px; border: 1px solid var(--glass-border); border-radius: 10px; list-style: none; font-size: 12px; line-height: 1.2; }
+#phone .log li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
+#phone .log li::before { content: "○"; color: var(--text-dim); }
+#phone .log li small { flex: none; margin-left: auto; }
+#phone .log .done::before { content: "✓"; color: #5be08a; }
+#phone .log :is(.next, .active)::before { content: "★"; color: #ffc43d; }
+#phone .log :is(.next, .active) { font-weight: 700; }
+#phone .log .locked { color: var(--text-dim); }
 #phone .body .me { border-color: #ffc43d; }
 #phone .body span { flex: 1; }
 #phone .body small { display: block; color: var(--text-dim); font-size: 10px; font-weight: 500; }
@@ -681,6 +691,7 @@ button {
 #hud.cinematic > * { visibility: hidden; }
 
 /* Robbery bar */
+#banners > #progress { min-width: 130px; }
 #progress { border: 1px solid #ffb02e; border-radius: 8px; background: rgba(10, 16, 26, 0.88); font-size: 12px; font-weight: 700; }
 #progress i { display: block; height: 7px; margin-top: 4px; overflow: hidden; border-radius: 4px; background: rgba(255, 255, 255, 0.16); }
 #progress u { display: block; height: 100%; background: linear-gradient(90deg, #ff7a3c, #ffc43d); transform-origin: left; }
@@ -723,17 +734,29 @@ button {
 
 .menu button[aria-pressed="true"] { border-color: #ffc43d; background: rgba(255, 196, 61, 0.25); }
 .menu .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#dev-panel { width: 372px; }
-#dev-panel .grid { grid-template-columns: repeat(3, 1fr); }
-#dev-panel button { padding: 0 4px; font-size: 12px; }
+/* Menus use the full height, beside the toggles, and scroll with a visible bar if they must. */
+#hud .menu {
+  top: var(--edge-top);
+  right: calc(var(--edge-right) + var(--status) + 170px);
+  max-width: calc(100vw - var(--edge-left) - var(--edge-right) - var(--status) - 176px);
+  max-height: calc(100% - var(--edge-top) - var(--edge-bottom));
+  padding: 5px 8px 8px;
+  scrollbar-color: #ffc43d rgba(255, 255, 255, 0.12);
+  scrollbar-width: thin;
+}
+
+#hud #dev-panel { width: 452px; }
+#dev-panel .grid { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#dev-panel strong { font-size: 12px; }
+#dev-panel button { min-width: 0; padding: 0 3px; font-size: 11px; line-height: 1.15; }
 .menu .row { display: flex; gap: 6px; }
 .menu .row button { flex: 1; }
 
 /* Small phones */
 @media (max-width: 700px), (max-height: 345px) {
-  :root { --status: 138px; }
+  :root { --status: 152px; }
   #btn-focus { bottom: calc(var(--edge-bottom) + 146px); }
-  #btn-exit { bottom: calc(var(--edge-bottom) + 166px); }
+  #btn-exit { bottom: calc(var(--edge-bottom) + 154px); }
   #cash { font-size: 15px; }
   #stars { font-size: 16px; }
   #bars { width: 84px; }
@@ -744,12 +767,16 @@ button {
     left: var(--edge-left);
     gap: 4px;
     width: 286px;
+    max-width: none;
     max-height: calc(100% - var(--edge-top) - var(--edge-bottom));
     padding: 7px 8px;
   }
 
   #hud .menu strong { font-size: 12px; }
-  #shop { width: 56vw; padding: 8px; }
+  #hud #dev-panel { width: 296px; }
+  #dev-panel .grid { grid-template-columns: repeat(3, 1fr); }
+  #shop { width: 53vw; padding: 8px; }
+  #hud #who { min-width: 74px; padding: 0 5px; font-size: 13px; }
   #shop .rows button { gap: 6px; padding: 0 7px; font-size: 12px; line-height: 1.15; }
   #shop .rows .icon { width: 24px; }
   #shop .detail { padding: 7px; }

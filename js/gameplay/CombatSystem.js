@@ -157,13 +157,14 @@ export class CombatSystem {
       }
     };
     for (const person of this.people.people) {
+      if (person.role === 'ally') continue;
       const hostile = this.events.isHostile(person);
       if (hostile) consider('person', person, cone, 0);
       else if (ads || w.kind === 'melee') consider('person', person, w.kind === 'melee' ? 0.7 : person.easyAim ? cone : civilianCone, 1.2);
     }
     if (w.kind !== 'melee') {
       for (const c of this.events.choppers()) consider('chopper', c, cone * 0.8, 0.5);
-      for (const v of this.vehicles.vehicles) if (v.driver?.police) consider('vehicle', v, cone * 0.7, 0.6);
+      for (const v of this.vehicles.vehicles) if (v.driver?.police || v.driver?.gang) consider('vehicle', v, cone * 0.7, 0.6);
     }
     return best;
   }
@@ -336,7 +337,7 @@ export class CombatSystem {
     }
     const flat = dx * dx + dz * dz || 1e-6;
     for (const p of this.people.people) {
-      if (p.dead || p.state === 'down') continue;
+      if (p.dead || p.state === 'down' || p.role === 'ally') continue;
       const at = ((p.x - ox) * dx + (p.z - oz) * dz) / flat;
       if (at <= 0 || at >= t) continue;
       const miss = Math.hypot(ox + dx * at - p.x, oz + dz * at - p.z);
@@ -387,11 +388,12 @@ export class CombatSystem {
 
   hitPerson(o, damage, dx, dz, push, critical = false) {
     const officer = o.role !== 'civ';
+    const rival = o.role === 'gang'; // Nobody calls the police over these.
     const killed = this.people.hurt(o, damage, dx, dz, push);
     hitMark(critical);
     this.hitAt = performance.now();
     this.events.focus(killed ? 'kill' : 'hit');
-    this.events.crime(officer ? (killed ? 'copKilled' : 'copHurt') : (killed ? 'murder' : 'assault'), o.x, o.z);
+    if (!rival) this.events.crime(officer ? (killed ? 'copKilled' : 'copHurt') : (killed ? 'murder' : 'assault'), o.x, o.z);
     if (killed && this.target?.ref === o) this.target = null;
   }
 
@@ -399,6 +401,7 @@ export class CombatSystem {
     v.byPlayer = true;
     v.physics.asleep = false;
     this.city.damage.hurt(v, damage * this.data.vehicleDamage);
+    if (v.driver?.gang) this.events.focus('hit');
     if (v.driver?.police) {
       this.events.focus('hit');
       this.events.crime('copHurt', v.physics.x, v.physics.z);

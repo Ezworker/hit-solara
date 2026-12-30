@@ -4,13 +4,13 @@ import * as THREE from 'three';
 export const ZONE_COLORS = { garage: '#ffb02e', guns: '#ff7a5c', safehouse: '#5be08a', store: '#49b8ff' };
 const VISIBLE = 120;
 
-function ringGeometry() {
+export function ringGeometry() {
   const ring = new THREE.RingGeometry(0.86, 1, 40).rotateX(-Math.PI / 2);
   return ring;
 }
 
 // Open cylinder that fades out toward the top.
-function glowGeometry() {
+export function glowGeometry() {
   const g = new THREE.CylinderGeometry(1, 1, 1, 32, 1, true).translate(0, 0.5, 0);
   const colors = [];
   const { position } = g.attributes;
@@ -76,16 +76,17 @@ export class ZoneMarkers {
       }
       return { zone, group, halo, sign };
     });
+    for (const sign of world.data.storySigns) scene.add(signMesh(sign));
   }
 
-  // busy: the zone the player is using, whose ring would only get in the way.
+  // busy: the zone the player is using, whose ring would only get in the way, or 'all' during cutscenes.
   render(x, z, time, busy) {
     const pulse = 1 + Math.sin(time * 3) * 0.04;
     for (const { zone, group, halo, sign } of this.items) {
       const near = Math.hypot(zone.x - x, zone.z - z) < VISIBLE;
       group.visible = near;
       if (sign) sign.visible = near;
-      if (halo) halo.visible = zone !== busy;
+      if (halo) halo.visible = busy !== 'all' && zone !== busy;
       if (near && halo) halo.scale.set(zone.r * pulse, 1, zone.r * pulse);
     }
   }

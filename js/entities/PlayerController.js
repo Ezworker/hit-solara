@@ -28,7 +28,7 @@ export class PlayerController {
     this.crouching = false;
     this.frozen = false; // Held in place by a car-jack or an arrest.
     this.aimYaw = null; // Faces this way instead of the way he walks.
-    this.pose = null; // 'gun' raises both arms.
+    this.pose = null; // 'gun' raises both arms, 'talk' gestures with one.
     this.swing = 0; // Seconds left of a punch or throw.
     this.haste = 1; // Raised in Focus Mode.
     this.onLand = null; // (downward speed) => void
@@ -294,6 +294,9 @@ export class PlayerController {
       const level = -1.52 - (low ? 0.35 : 0);
       for (const n of ['arm_L', 'arm_R']) if (b[n]) b[n].rotation.x = level;
       for (const n of ['forearm_L', 'forearm_R']) if (b[n]) b[n].rotation.x = 0;
+    } else if (this.pose === 'talk') {
+      set(b.arm_R, -0.55 + Math.sin(this.phase * 2.3) * 0.25);
+      set(b.forearm_R, -1.1 + Math.sin(this.phase * 3.1) * 0.35);
     } else if (this.swing > 0) {
       if (b.arm_R) b.arm_R.rotation.x = -1.9 + this.swing * 2;
       if (b.forearm_R) b.forearm_R.rotation.x = -this.swing * 3;

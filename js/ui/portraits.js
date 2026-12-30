@@ -1,8 +1,8 @@
 // Stylised portrait badges for the crew and their contacts.
 const LOOKS = {
-  mathew: { skin: '#c48f68', hair: '#3a2a1e', top: '#4a6f9c', back: '#2b3b50', style: 'short' },
-  ellie: { skin: '#d9a883', hair: '#6b4427', top: '#5b6742', back: '#37402c', style: 'tail' },
-  ray: { skin: '#7a4f35', hair: '#a7a9ab', top: '#26385c', back: '#33302b', style: 'beard' },
+  mathew: { skin: '#c9966f', hair: '#4a3323', top: '#4a6f9c', back: '#2b3b50', style: 'short' },
+  ellie: { skin: '#dcae8a', hair: '#4a3020', top: '#5b6742', back: '#37402c', style: 'tail' },
+  ray: { skin: '#cf9f80', hair: '#a7a9ab', top: '#26385c', back: '#33302b', style: 'beard' },
   lou: { skin: '#cf9a72', hair: '#2b2b2b', top: '#7a3b2a', back: '#42342a', style: 'cap' },
 };
 const HAIR = {

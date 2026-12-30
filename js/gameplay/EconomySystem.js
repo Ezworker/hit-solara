@@ -14,6 +14,10 @@ export class EconomySystem {
     this.open = null; // The zone whose panel is showing.
     this.left = null; // A zone just closed. It stays quiet until the player walks out.
     this.time = 0;
+    this.stranger = () => false; // (zone) => true while its owner does not know the player yet.
+    this.gate = null; // Missions: (zone) => true for the shops that stay open.
+    this.favor = false; // Missions: Big Lou works for free and asks no questions.
+    this.onRespray = null;
   }
 
   get state() { return this.action.state; }
@@ -25,7 +29,7 @@ export class EconomySystem {
     const b = this.player.vehicle?.physics ?? this.player;
     if (this.left && Math.hypot(this.left.x - b.x, this.left.z - b.z) > this.left.r + 1.4) this.left = null;
     const zone = this.zones.find((z) => Math.hypot(z.x - b.x, z.z - b.z) < z.r && Math.abs(this.world.getGroundHeightAt(z.x, z.z) - b.y) < 2);
-    if (!zone || zone === this.left) return;
+    if (!zone || zone === this.left || (this.gate && !this.gate(zone))) return;
     const refusal = this.refusal(zone);
     if (refusal === null) return;
     if (refusal) {
@@ -47,6 +51,7 @@ export class EconomySystem {
       return '';
     }
     if (vehicle || this.player.stun > 0 || this.player.frozen) return null;
+    if (this.stranger(zone)) return `${zone.name}: locked. You need to meet the owner first`;
     return this.action.wanted.state === 'pursuit' ? `${zone.name}: lose the police first` : '';
   }
 
@@ -97,6 +102,7 @@ export class EconomySystem {
   heatOutcome() {
     const { wanted } = this.action;
     if (!wanted.stars) return { clears: false, text: 'New colour, fresh start.' };
+    if (this.favor) return { clears: true, text: 'Lou drops the shutter behind you. New colour, no more police.' };
     if (!this.unseen) return { clears: false, text: 'Police saw you drive in, so your stars stay.' };
     if (wanted.stars > this.prices.garage.maxStars && wanted.state !== 'search') return { clears: false, text: 'Six stars: get out of sight first.' };
     return { clears: true, text: `Clears your ${wanted.stars} wanted star${wanted.stars > 1 ? 's' : ''}.` };
@@ -104,7 +110,8 @@ export class EconomySystem {
 
   garageRows() {
     const { vehicle } = this.player;
-    const { repair, respray, armor, engine, paints } = this.prices.garage;
+    const { armor, engine, paints } = this.prices.garage;
+    const { repair, respray } = this.favor ? { repair: 0, respray: 0 } : this.prices.garage;
     const worn = vehicle.health < 99.5 || vehicle.tier > 1 || vehicle.physics.flat;
     const heat = this.heatOutcome();
     const upgrade = (id, icon, name, prices, text, set) => {
@@ -133,6 +140,7 @@ export class EconomySystem {
         swatches: paints, selected: paints.findIndex((p) => vehicle.key.endsWith(p.color)),
         apply: (choice) => {
           this.vehicles.repaint(vehicle, paints[choice].color);
+          this.onRespray?.();
           if (!heat.clears) return `${paints[choice].name} it is`;
           this.action.wanted.clear();
           return 'Fresh paint. The police have nothing';

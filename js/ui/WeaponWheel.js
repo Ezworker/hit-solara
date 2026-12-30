@@ -38,10 +38,12 @@ export class WeaponWheel {
     });
   }
 
-  // Hold-and-slide from the button that opens the wheel.
+  // Hold-and-slide from the button that opens the wheel: onto a wedge, or just a flick in its direction.
   bindHold(button) {
     let start = null;
     const angleSlot = (e) => {
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.dataset?.slot;
+      if (over !== undefined) return Number(over);
       const dx = e.clientX - start.x;
       const dy = e.clientY - start.y;
       if (Math.hypot(dx, dy) < DRAG) return -1;

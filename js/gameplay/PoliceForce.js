@@ -25,7 +25,7 @@ export class PoliceForce {
     this.roadblocks = new Roadblocks({
       scene, assets, world, graph: city.graph, vehicles, police: this, config: config.roadblock, events: events.roadblock,
     });
-    Object.assign(this, { cap: 7, dispatch: 0, look: 0, seen: false, bust: 0, shotAt: false, flash: 0 });
+    Object.assign(this, { cap: 7, dispatch: 0, look: 0, seen: false, bust: 0, shotAt: false, flash: 0, patience: 1 }); // patience: scales the time an arrest takes.
     this.goal = { x: 0, z: 0 };
   }
 
@@ -113,7 +113,7 @@ export class PoliceForce {
     const plan = this.config.force[stars - 1];
     for (const type of ['fed_suv', 'bearcat', 'police_cruiser']) {
       const have = this.units.filter((u) => u.type === type).length;
-      if (have >= (plan[type] ?? 0) || this.units.length >= this.cap) continue;
+      if (have >= (plan[type] ?? 0) || this.units.length >= Math.min(this.cap, this.wanted.override.units ?? Infinity)) continue;
       if (this.enlistPatrol(type) || this.sendUnit(type)) return;
     }
     const wanted = plan.chopper ?? 0;
@@ -424,7 +424,7 @@ export class PoliceForce {
     const cuffing = stars > 0 && stars <= 2 && t.speed < (t.vehicle ? 2.5 : 3) && !t.stunned
       && this.officers.some((o) => o.arresting && o.state !== 'down' && Math.hypot(o.x - t.x, o.z - t.z) < reach);
     this.bust = cuffing ? this.bust + dt : Math.max(0, this.bust - dt * 2);
-    if (this.bust < this.config.bustTime) return;
+    if (this.bust < this.config.bustTime * this.patience) return;
     this.bust = 0;
     this.events.bust();
   }

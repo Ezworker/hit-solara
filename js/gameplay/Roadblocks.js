@@ -90,7 +90,7 @@ export class Roadblocks {
 
   checkSpikes(body, driving) {
     for (const b of this.active) {
-      if (b.sprung || !driving || body.flat || Math.abs(body.y - b.y) > 2) continue;
+      if (b.sprung || !driving || body.flat || body.spec.solidTyres || Math.abs(body.y - b.y) > 2) continue;
       const dx = body.x - b.spikeX;
       const dz = body.z - b.spikeZ;
       const along = Math.abs(dx * Math.sin(b.yaw) + dz * Math.cos(b.yaw));

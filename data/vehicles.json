@@ -41,11 +41,18 @@
     "maxSteer": 0.58, "steerFalloff": 0.05, "halfWidth": 1.05, "halfLength": 2.6, "height": 1.8,
     "wheelBase": 3, "track": 1.72, "wheelRadius": 0.4, "sag": 0.17, "damping": 0.55, "mass": 2.3, "armor": 0.5
   },
+  "semi_truck": {
+    "name": "Armored Rig", "solidTyres": true,
+    "topSpeed": 34, "reverseSpeed": 8, "accel": 7.5, "brake": 15, "grip": 13, "handbrakeGrip": 6,
+    "maxSteer": 0.62, "steerFalloff": 0.04, "halfWidth": 1.27, "halfLength": 4.8, "height": 3.5,
+    "wheelBase": 6.2, "track": 2.04, "wheelRadius": 0.54, "sag": 0.16, "damping": 0.7, "mass": 9, "armor": 0.16,
+    "engine": [0, 2.2, 3.9], "view": { "distance": 15, "height": 3.8, "pitch": 0.27 }
+  },
   "speedboat": {
     "name": "Speedboat", "kind": "boat",
     "topSpeed": 30, "reverseSpeed": 5, "accel": 9, "brake": 9, "grip": 7, "turnRate": 1.15,
     "halfWidth": 1.15, "halfLength": 3.4, "height": 1.2, "draft": 0.45,
     "wheelBase": 4, "track": 1.6, "sag": 0.16, "mass": 1.6,
-    "seat": [0.42, 0.32, -0.25], "engine": [0, 0.7, -3]
+    "seat": [0.42, 0.32, -0.25], "seats": [[-0.42, 0.32, -0.25], [0.35, 0.3, -1.7], [-0.35, 0.3, -1.7]], "engine": [0, 0.7, -3]
   }
 }

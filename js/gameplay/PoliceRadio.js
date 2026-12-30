@@ -24,7 +24,7 @@ export class PoliceRadio {
   }
 
   clear() {
-    this.voice.clear();
+    this.voice.clear(true);
     this.voice.say('clear');
     this.chased = false;
     this.reset();

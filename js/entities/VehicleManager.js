@@ -20,7 +20,7 @@ export class VehicleManager {
   acquire(type, paint, x, z, yaw, def = null, y = undefined) {
     const key = `${type}|${paint ?? ''}`;
     const vehicle = this.free.get(key)?.pop() ?? this.create(key, type, paint);
-    Object.assign(vehicle, { def, driver: null, active: true });
+    Object.assign(vehicle, { def, driver: null, active: true, mission: false }); // mission: the story still needs it.
     this.repair(vehicle);
     this.setMods(vehicle, 0, 0);
     vehicle.physics.place(x, z, yaw, y);
@@ -94,8 +94,8 @@ export class VehicleManager {
       const v = this.vehicles[i];
       const { physics, def } = v;
       v.active = v === driven || this.bubble.isActive(physics.x, physics.z);
-      if (!def && !v.driver && v !== driven && ++loose > MAX_LOOSE) v.active = false;
-      if (v.active || v.driver) continue;
+      if (!def && !v.driver && !v.mission && v !== driven && ++loose > MAX_LOOSE) v.active = false;
+      if (v.active || v.driver || v.mission) continue;
       if (def?.keep) {
         v.view.hide();
         if (physics.dead) {
@@ -117,6 +117,10 @@ export class VehicleManager {
     const { vehicles } = this;
     for (const v of vehicles) {
       if (!v.active || v.driver?.onRails) continue;
+      if (v.staged) { // A scripted event is moving it.
+        v.staged(dt);
+        continue;
+      }
       const controls = v === driven ? input : v.driver?.controls ?? null;
       if (controls || !v.physics.asleep) v.physics.step(dt, controls, this.colliders);
       else v.physics.savePrevious();
@@ -126,7 +130,7 @@ export class VehicleManager {
       const aIdle = a.physics.asleep || a.driver?.onRails;
       for (let j = i + 1; j < vehicles.length; j++) {
         const b = vehicles[j];
-        if (!a.active || !b.active || (aIdle && (b.physics.asleep || b.driver?.onRails))) continue;
+        if (!a.active || !b.active || a.staged || b.staged || (aIdle && (b.physics.asleep || b.driver?.onRails))) continue;
         if (Math.abs(a.physics.x - b.physics.x) + Math.abs(a.physics.z - b.physics.z) < 9.5 && a.physics.collideWith(b.physics)) {
           for (const v of [a, b]) if (v.driver) v.driver.onRails = false;
           a.physics.hit.from = b;

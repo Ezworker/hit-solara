@@ -102,7 +102,7 @@ export class City {
     thud(0.5, this.distance(o.x, o.z));
     this.particles.emit('dust', 4, o.x, o.y + 0.5, o.z);
     if (o.role === 'civ' && Math.random() < 0.6) shout(this.distance(o.x, o.z), 130 + Math.random() * 110);
-    if (vehicle.manned) this.events.crime(o.role === 'civ' ? (killed ? 'murder' : 'hitPed') : (killed ? 'copKilled' : 'copHurt'), o.x, o.z);
+    if (vehicle.manned && o.role !== 'gang') this.events.crime(o.role === 'civ' ? (killed ? 'murder' : 'hitPed') : (killed ? 'copKilled' : 'copHurt'), o.x, o.z);
   }
 
   // Gunfire, crashes and blasts send people and drivers running.
@@ -139,7 +139,7 @@ export class City {
     const { sensed } = this;
     sensed.length = 0;
     if (!player.vehicle) sensed.push(player);
-    for (const o of this.pedestrians.people) if (o.state !== 'down') sensed.push(o);
+    for (const o of this.pedestrians.people) if (o.state !== 'down' && !o.seat) sensed.push(o);
     this.traffic.step(dt, this.view, sensed);
   }
 

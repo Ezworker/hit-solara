@@ -25,11 +25,14 @@ export class ActionLayer {
     this.wheelOpen = false;
     this.paused = new Set(); // Names of screens that stop time: 'map', 'shop', 'editor', 'switch'.
     this.events = { jacked() {}, survived() {} }; // For free-roam statistics.
+    this.onEnding = null; // (kind) => true when a mission handles the respawn itself.
+    this.slowdown = 1; // Extra slow motion for scripted moments.
+    this.toughness = 1; // Share of damage the player takes. Lower in missions.
     this.throttle = new Map();
     this.target = { x: 0, y: 0, z: 0, vx: 0, vz: 0, speed: 0, vehicle: null, crouching: false, stunned: false, body: null };
     this.routes = new RouteFinder(city.graph);
 
-    this.voice = new VoiceSystem(data.dialogue.lines, data.audio.clips, (line, seconds) => {
+    this.voice = new VoiceSystem(data.lines, data.audio.clips, (line, seconds) => {
       if (line.channel === 'police_radio') hud.showDispatch(line.speaker, line.text, seconds);
       else hud.showSubtitle(line.speaker, line.text, seconds);
     });
@@ -43,7 +46,11 @@ export class ActionLayer {
         if (!this.ending) this.radio.clear();
       },
     });
-    const isHostile = (o) => (o.role === 'civ' ? o.angry && Boolean(o.brain) : this.wanted.stars > 0);
+    const isHostile = (o) => {
+      if (o.role === 'civ') return o.angry && Boolean(o.brain);
+      return o.role === 'gang' || (o.role !== 'ally' && this.wanted.stars > 0);
+    };
+    this.isHostile = isHostile;
     this.combat = new CombatSystem({
       scene, assets, world, colliders, vehicles, city, player, rig, camera, data: data.weapons,
       events: {
@@ -120,7 +127,7 @@ export class ActionLayer {
 
   hurt(amount) {
     if (this.ending) return;
-    this.state.hurt(amount);
+    this.state.hurt(amount * this.toughness);
     this.hud.showHurt();
     this.rig.addShake(Math.min(0.4, amount / 40));
   }
@@ -168,7 +175,8 @@ export class ActionLayer {
   take(vehicle) {
     if (this.jack.active) return;
     const { driver } = vehicle;
-    if (driver?.police) {
+    if (driver?.gang) vehicle.driver = null; // The mission notices.
+    else if (driver?.police) {
       this.police.lose(vehicle);
       this.events.jacked();
       this.crime('carjack', vehicle.physics.x, vehicle.physics.z);
@@ -205,6 +213,11 @@ export class ActionLayer {
 
   finishEnding() {
     const { kind } = this.ending;
+    if (this.onEnding?.(kind)) {
+      this.ending = null;
+      this.hud.hideEnding();
+      return;
+    }
     const { player, state, hud, world, data } = this;
     const paid = state.charge(data.player[kind]);
     if (kind === 'busted') this.combat.dropSpareAmmo();
@@ -243,7 +256,7 @@ export class ActionLayer {
     if (this.paused.size) return 0;
     if (this.ending) return 0.3;
     if (this.wheelOpen) return this.data.player.wheelTime;
-    return this.focus.timeScale;
+    return this.focus.timeScale * this.slowdown;
   }
 
   // Before the physics steps. Buttons and aiming run in real time, so they stay crisp in slow motion.

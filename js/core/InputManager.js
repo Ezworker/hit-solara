@@ -17,6 +17,7 @@ export class InputManager {
     this.stick = { x: 0, y: 0 };
     this.wheel = 0; // Steering joystick, -1 (right) to 1 (left).
     this.sprintOn = false;
+    this.locked = false; // A cutscene or fade is running: nothing gets through.
     this.look = { x: 0, y: 0 };
     this.lookPointers = new Map();
     this.releases = new Set();
@@ -114,7 +115,7 @@ export class InputManager {
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
-  get firing() { return this.held.has('fire'); }
+  get firing() { return !this.locked && this.held.has('fire'); }
 
   bindButton(el, action) {
     this.track(el, () => {
@@ -160,7 +161,7 @@ export class InputManager {
   }
 
   // True once per press.
-  take(action) { return this.pressed.delete(action); }
+  take(action) { return this.pressed.delete(action) && !this.locked; }
 
   axis(positive, negative) { return (this.keys.has(positive) ? 1 : 0) - (this.keys.has(negative) ? 1 : 0); }
 
@@ -168,6 +169,7 @@ export class InputManager {
   getMove(out) {
     out.x = this.stick.x + this.axis('right', 'left');
     out.y = this.stick.y + this.axis('up', 'down');
+    if (this.locked) out.x = out.y = 0;
     const size = Math.hypot(out.x, out.y);
     if (size > 1) { out.x /= size; out.y /= size; }
     if (!size) this.sprintOn = false; // Stopping cancels a tapped sprint.
@@ -182,13 +184,14 @@ export class InputManager {
     out.throttle = this.keys.has('up') || this.held.has('gas') ? 1 : 0;
     out.brake = this.keys.has('down') || this.held.has('brake') ? 1 : 0;
     out.handbrake = this.keys.has('space') || this.held.has('handbrake');
+    if (this.locked) Object.assign(out, { steer: 0, throttle: 0, brake: 0, handbrake: true });
     return out;
   }
 
   // Camera drag since the last call.
   takeLook(out) {
-    out.x = this.look.x;
-    out.y = this.look.y;
+    out.x = this.locked ? 0 : this.look.x;
+    out.y = this.locked ? 0 : this.look.y;
     this.look.x = 0;
     this.look.y = 0;
     return out;

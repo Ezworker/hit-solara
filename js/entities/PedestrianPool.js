@@ -1,8 +1,10 @@
 // A capped crowd of walkers on the road graph's walkways. The whole crowd is drawn with one
 // InstancedMesh per body part, whatever its size. Police and angry drivers are people too: anyone with a
-// brain(person, dt) function is steered by it instead of strolling.
+// brain(person, dt) function is steered by it instead of strolling. Named characters add figure, a model
+// name, and are drawn as a full model. Story characters set keep, so the streets never tidy them away.
 import * as THREE from 'three';
 import { circleVsBox } from '../core/Collision.js';
+import { Figure } from './Figure.js';
 
 const MAX = 64;
 const RECYCLE = 150;
@@ -28,10 +30,12 @@ const tint = new THREE.Color();
 
 export class PedestrianPool {
   constructor({ scene, assets, world, graph, bubble, colliders, vehicles, config }) {
-    Object.assign(this, { world, graph, bubble, colliders, vehicles, config });
+    Object.assign(this, { scene, assets, world, graph, bubble, colliders, vehicles, config });
     this.onHit = null; // (person, vehicle, killed) => void
+    this.onKilled = null; // (person) => void
     this.marks = null; // Focus Mode: { colorOf(person), add(part, matrix, color) }
     this.people = [];
+    this.figures = []; // People drawn as full models.
     this.cap = 0;
     this.timer = 0;
     this.meshes = {};
@@ -45,7 +49,16 @@ export class PedestrianPool {
       scene.add(mesh);
       this.meshes[part.name] = mesh;
     }
-    for (const gun of ['pistol', 'rifle']) {
+    // Same limbs as everyone else, with their own vest and cap.
+    for (const part of assets.getInstanceParts('enforcer')) {
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
+      mesh.frustumCulled = false;
+      mesh.castShadow = part.name === 'torso';
+      mesh.count = 0;
+      scene.add(mesh);
+      this.meshes[`enforcer_${part.name}`] = mesh;
+    }
+    for (const gun of ['pistol', 'rifle', 'shotgun']) {
       const [part] = assets.getInstanceParts(`weapon_${gun}`);
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
       mesh.frustumCulled = false;
@@ -80,6 +93,10 @@ export class PedestrianPool {
       role: 'civ', health: this.config.health, dead: false, gone: false, brain: null, gun: null, aim: false, angry: false, call: null,
       colors: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, new THREE.Color(v)])), ...extra,
     };
+    if (person.figure) {
+      person.model = new Figure(this.scene, this.assets, person.figure);
+      this.figures.push(person);
+    }
     this.people.push(person);
     return person;
   }
@@ -136,7 +153,7 @@ export class PedestrianPool {
   // Drops one stroller when the crowd is full, so someone important can appear.
   makeRoom() {
     if (this.people.length < MAX) return;
-    const i = this.people.findIndex((o) => o.role === 'civ');
+    const i = this.people.findIndex((o) => o.role === 'civ' && !o.keep);
     const [gone] = this.people.splice(Math.max(0, i), 1);
     gone.gone = true;
   }
@@ -165,11 +182,14 @@ export class PedestrianPool {
     let killed = 0;
     for (const o of this.people) {
       const d = Math.hypot(o.x - x, o.z - z) || 1;
-      if (d > radius || o.dead) continue;
+      if (d > radius || o.dead || o.role === 'ally') continue;
       const near = 1 - (d / radius) * 0.6;
       o.health -= hurt * near;
       o.dead = o.health <= 0;
-      if (o.dead) killed++;
+      if (o.dead) {
+        killed++;
+        this.onKilled?.(o);
+      }
       const k = (push * near) / d;
       this.launch(o, (o.x - x) * k, 6 + Math.random() * 3, (o.z - z) * k, o.dead ? undefined : 1.6);
     }
@@ -187,6 +207,7 @@ export class PedestrianPool {
     }
     o.dead = true;
     this.launch(o, dx * push, 2.4, dz * push);
+    this.onKilled?.(o);
     return true;
   }
 
@@ -202,7 +223,11 @@ export class PedestrianPool {
       o.px = o.x;
       o.py = o.y;
       o.pz = o.z;
-      if (o.state === 'down') this.tumble(o, dt);
+      if (o.seat) { // Riding along.
+        const p = o.seat.vehicle.physics;
+        Object.assign(o, { x: p.x, y: p.y, z: p.z, yaw: p.yaw, speed: 0 });
+        o.brain(o, dt);
+      } else if (o.state === 'down') this.tumble(o, dt);
       else {
         if (o.brain) o.brain(o, dt);
         else if (o.state === 'walk') this.walk(o, dt);
@@ -216,6 +241,7 @@ export class PedestrianPool {
   manage(view) {
     let { civilians } = this;
     this.people = this.people.filter((o) => {
+      if (o.keep && !o.gone) return true;
       const dx = o.x - view.x;
       const dz = o.z - view.z;
       const d = Math.hypot(dx, dz);
@@ -322,7 +348,8 @@ export class PedestrianPool {
       const speed = Math.hypot(p.vx, p.vz);
       if (circleVsBox(o.x, o.z, 0.3, p.box, hit)) {
         const into = p.vx * hit.nx + p.vz * hit.nz;
-        const friendly = o.role !== 'civ' && v.spec.police; // Officers brush past their own cars.
+        // Everyone brushes past cars from their own side.
+        const friendly = o.role === 'ally' || (o.role === 'gang' ? v.driver?.gang : o.role !== 'civ' && v.spec.police);
         if (into > this.config.knockdownSpeed && !friendly) {
           // Faster than the car and well off its line, so nobody rides along on the bumper.
           const side = ((o.x - p.x) * p.box.c - (o.z - p.z) * p.box.s) < 0 ? -1 : 1;
@@ -331,6 +358,7 @@ export class PedestrianPool {
           o.dead = o.health <= 0;
           this.launch(o, p.vx * 1.15 + hit.nx * 2.5 + p.box.c * out, 4.5 + speed * 0.17,
             p.vz * 1.15 + hit.nz * 2.5 - p.box.s * out, o.dead ? undefined : 1.5);
+          if (o.dead) this.onKilled?.(o);
           this.onHit?.(o, v, o.dead);
           return;
         }
@@ -398,14 +426,18 @@ export class PedestrianPool {
 
   render(alpha, dt) {
     const { meshes } = this;
-    const count = { torso: 0, head: 0, arm: 0, thigh: 0, shin: 0, pistol: 0, rifle: 0 };
+    const count = Object.fromEntries(Object.keys(meshes).map((name) => [name, 0]));
     const { marks } = this;
     let mark = null;
     const place = (part, m, person) => {
       const i = count[part]++;
       meshes[part].setMatrixAt(i, m);
       if (person) meshes[part].setColorAt(i, person.colors[part]);
-      if (mark && person) marks.add(part, m, mark);
+    };
+    const body = (part, m, o) => {
+      if (o.role === 'gang' && meshes[`enforcer_${part}`]) place(`enforcer_${part}`, m, null);
+      else place(part, m, o);
+      if (mark) marks.add(part, m, mark);
     };
     const attach = (x, y, z, angle, parent) => {
       euler.set(angle, 0, 0);
@@ -417,8 +449,17 @@ export class PedestrianPool {
       knee.copy(arm);
       return attach(0, -0.58, 0, Math.PI / 2, knee);
     };
+    this.figures = this.figures.filter((o) => {
+      if (o.gone) o.model.remove();
+      return !o.gone;
+    });
     for (const o of this.people) {
       const down = o.state === 'down';
+      if (o.model) {
+        if (!down) o.phase += (1.6 + o.speed * 1.45) * dt;
+        o.model.pose(o, alpha, dt);
+        continue;
+      }
       mark = marks && !o.dead ? marks.colorOf(o) : null;
       o.phase += (down ? 9 : o.speed * 2.6) * dt;
       const swing = down ? (o.landed ? 0.25 : Math.sin(o.phase)) : Math.sin(o.phase) * Math.min(0.95, 0.12 + o.speed * 0.2);
@@ -429,8 +470,8 @@ export class PedestrianPool {
       const waist = down ? HIP * (1 - tilt) + 0.16 * tilt : HIP;
       position.set(o.px + (o.x - o.px) * alpha, o.py + (o.y - o.py) * alpha + waist, o.pz + (o.z - o.pz) * alpha);
       root.compose(position, quat, one);
-      place('torso', attach(0, 0, 0, down ? 0 : o.speed * 0.025, root), o);
-      place('head', attach(0, 0.55, 0, 0, root), o);
+      body('torso', attach(0, 0, 0, down ? 0 : o.speed * 0.025, root), o);
+      body('head', attach(0, 0.55, 0, 0, root), o);
       for (const [part, side, y, x] of LIMBS) {
         let angle = part === 'arm' ? swing * side * 0.9 : -swing * side;
         if (part === 'arm' && !down) {
@@ -440,12 +481,12 @@ export class PedestrianPool {
           else if (o.punch > 0) angle = side < 0 ? -1.6 : -0.6;
         }
         const m = attach(x, y - HIP, 0, angle, root);
-        place(part, m, o);
+        body(part, m, o);
         if (part === 'arm' && side < 0 && o.gun && !down) place(o.gun, attachGun(m), null);
         if (part !== 'thigh') continue;
         knee.copy(m);
         const bend = Math.max(0, Math.cos(o.phase) * side) * Math.min(1, o.speed * 0.25) + (down ? 0.3 : 0.05);
-        place('shin', attach(0, -0.42, 0, bend, knee), o);
+        body('shin', attach(0, -0.42, 0, bend, knee), o);
       }
     }
     for (const [name, mesh] of Object.entries(meshes)) {

@@ -141,6 +141,10 @@ function hero(m, { jacket, shirt, pants, shoes, skin, hair, width = 1, extra }) 
     w.box(0, 0.65, 0.01, 0.2, 0.24, 0.22, skin);
     w.box(0, 0.82, -0.01, 0.22, 0.1, 0.24, hair);
     w.box(0, 0.7, -0.105, 0.21, 0.16, 0.05, hair);
+    for (const x of [-0.05, 0.05]) {
+      w.box(x, 0.755, 0.12, 0.034, 0.03, 0.008, '#1d1a18'); // Eyes and brows.
+      w.box(x, 0.8, 0.121, 0.05, 0.014, 0.01, hair);
+    }
     extra?.(w);
   });
   const shoulder = 0.29 * width;
@@ -274,25 +278,120 @@ const MODELS = {
     for (const x of [-0.86, 0.86]) w.box(x, 0.4, 0.2, 0.05, 0.36, 0.86, '#5d7f96');
   })),
 
+  // Heavy tractor unit with a fixed armoured trailer, so it drives as one long vehicle.
+  semi_truck: (m, specs, { paint = '#8d2f27', damaged }) => car(m, specs.semi_truck, '#9aa1a8', damaged, {
+    shell(w) {
+      w.box(0, 0.6, 0, 1.5, 0.35, 9.4, '#1b1d20', { bottom: true });
+      w.box(0, 0.7, 2.75, 2.4, 1.15, 1.7, paint); // Cab.
+      w.box(0, 1.85, 2.7, 2.36, 1.05, 1.6, paint, { taper: 0.92, taperZ: 0.86 });
+      w.box(0, 1.95, 2.76, 2.2, 0.72, 1.62, GLASS, { taper: 0.95, taperZ: 0.9 });
+      w.box(0, 2.88, 2.4, 2.1, 0.5, 1.1, paint, { slope: -0.3 });
+      for (const x of [-1.24, 1.24]) {
+        w.box(x, 0.9, 1.72, 0.18, 2.9, 0.18, '#c9ced3'); // Exhaust stacks.
+        w.box(x * 0.92, 0.55, 1.35, 0.4, 0.5, 1.1, '#aeb4ba'); // Fuel tanks.
+      }
+      w.box(0, 1.02, -1.72, 2.5, 2.5, 6.1, '#5d666d'); // Armoured box.
+      w.box(0, 3.5, -1.72, 2.4, 0.1, 6, '#474f56');
+      for (const z of [-4.3, -2.9, -1.5, -0.1, 0.9]) w.box(0, 1.06, z, 2.56, 2.4, 0.14, '#474f56');
+      for (const x of [-1.27, 1.27]) w.box(x, 1.9, -1.72, 0.03, 0.3, 5.9, '#d08a35');
+      for (const x of [-1.02, 1.02]) for (const z of [-1.55, 1.75]) w.box(x, 0.08, z - 0.6, 0.3, 0.92, 0.92, '#1b1c1e', { bottom: true }); // Fixed axles.
+      w.box(0, 0.35, 4.72, 2.5, 0.85, 0.22, '#3b3e43', { bottom: true }); // Ram bar.
+      for (const x of [-0.8, 0, 0.8]) w.box(x, 0.35, 4.84, 0.14, 1.35, 0.1, '#9aa1a8', { bottom: true });
+      lights(w, 1.12, 4.66, -4.74, 0.95);
+    },
+    hood: (w) => w.box(0, 0.7, 4.05, 2.2, 1.2, 1.2, paint, { taper: 0.94, slope: 0.12 }),
+    bumper_F: chrome(4.9, 0.42, 2.5),
+    bumper_R: chrome(-4.82, 0.5, 2.4),
+    lamp_L: lampLeft(1.12, 4.66, 0.95),
+    scuffs: flankMarks(1.27, 1.3, '#3d4348', [[1.6, 0.12, 1.6, 0.05], [-1.2, 0.1, 1.2, 0.5], [3.1, 0.2, 0.7, 0]]),
+    dents: flankMarks(1.275, 1.1, '#2b3034', [[0.4, 0.34, 1.4, 0.02], [-2.6, 0.3, 1, 0.3], [3.4, 0.4, 0.8, 0]]),
+  }, [0.7, 3.5]),
+
   mathew: (m) => hero(m, {
-    jacket: '#4a6f9c', shirt: '#e6e2d8', pants: '#33373d', shoes: '#5a4030', skin: '#c48f68', hair: '#3a2a1e',
+    jacket: '#4a6f9c', shirt: '#7d7268', pants: '#3a3d42', shoes: '#5a4030', skin: '#c9966f', hair: '#4a3323',
+    extra(w) {
+      w.box(0, 0.5, -0.13, 0.3, 0.16, 0.1, '#8a8f95'); // Hood of the grey sweatshirt.
+      w.box(0, 0.655, 0.115, 0.17, 0.06, 0.02, '#8f6a4e'); // Stubble.
+    },
   }),
 
   ellie: (m) => hero(m, {
-    jacket: '#5b6742', shirt: '#2b2d30', pants: '#23262b', shoes: '#1f2124', skin: '#d9a883', hair: '#6b4427', width: 0.9,
+    jacket: '#5b6742', shirt: '#1c1d20', pants: '#2b2e33', shoes: '#1f2124', skin: '#dcae8a', hair: '#4a3020', width: 0.9,
     extra(w) {
-      w.box(0, 0.72, -0.17, 0.08, 0.1, 0.1, '#6b4427'); // Ponytail.
-      w.box(0, 0.42, -0.23, 0.09, 0.34, 0.09, '#6b4427', { taper: 1.3 });
+      w.box(0, 0.8, -0.17, 0.09, 0.1, 0.1, '#4a3020'); // High ponytail.
+      w.box(0, 0.48, -0.24, 0.1, 0.36, 0.09, '#4a3020', { taper: 1.3 });
+      w.box(-0.02, 0.16, 0.135, 0.07, 0.44, 0.015, '#17181a', { yaw: 0 }); // Sling.
       w.box(0, 0.2, -0.16, 0.26, 0.32, 0.1, '#444d33'); // Small backpack.
     },
   }),
 
   ray: (m) => hero(m, {
-    jacket: '#26385c', shirt: '#8b8f96', pants: '#a58a5e', shoes: '#4a3424', skin: '#7a4f35', hair: '#a7a9ab', width: 1.1,
+    jacket: '#26385c', shirt: '#b49a72', pants: '#a58a5e', shoes: '#4a3424', skin: '#cf9f80', hair: '#a7a9ab', width: 1.1,
     extra(w) {
       w.box(0, 0.64, 0.1, 0.19, 0.1, 0.07, '#a7a9ab'); // Beard.
       for (const y of [0.24, 0.4]) w.box(0, y, 0, 0.47, 0.035, 0.29, '#3f5887'); // Flannel bands.
     },
+  }),
+
+  // Casino mogul: navy blazer, open white shirt, cream trousers, aviators, slicked-back hair.
+  halvorsen: (m) => hero(m, {
+    jacket: '#1f2f52', shirt: '#f5f1e8', pants: '#e6dcc2', shoes: '#6b4630', skin: '#d8a27c', hair: '#c9b88e', width: 1.02,
+    extra(w) {
+      w.box(0, 0.74, 0.125, 0.19, 0.055, 0.02, '#14161a'); // Sunglasses.
+      w.box(0, 0.86, -0.08, 0.2, 0.08, 0.16, '#b9a87e');
+      w.box(0, 0.12, 0, 0.44, 0.03, 0.26, '#6b4630');
+      for (const x of [-0.09, 0.09]) w.box(x, 0.36, 0.142, 0.05, 0.2, 0.015, '#2a3d68', { yaw: x * 2 }); // Lapels.
+      w.box(0.15, 0.4, 0.142, 0.07, 0.03, 0.015, '#d8b04a');
+    },
+  }),
+
+  // Federal task force: black jacket, vest, gold badge, buzzed hair, thigh holster.
+  hale: (m) => hero(m, {
+    jacket: '#1a1d22', shirt: '#2b3036', pants: '#1c1f24', shoes: '#111214', skin: '#b98766', hair: '#4b4a48', width: 1.1,
+    extra(w) {
+      w.box(0, 0.2, 0, 0.5, 0.32, 0.31, '#2a2f36'); // Vest.
+      w.box(0.13, 0.42, 0.158, 0.075, 0.09, 0.02, '#e2b23c'); // Badge.
+      w.box(-0.1, 0.44, 0.158, 0.16, 0.045, 0.015, '#e9ebed'); // TASK FORCE strip.
+      w.box(0, 0.44, -0.162, 0.3, 0.07, 0.015, '#e9ebed');
+      w.box(-0.23, 0.02, 0, 0.06, 0.12, 0.16, '#0f1113'); // Holster.
+      w.box(0.105, 0.72, 0.02, 0.02, 0.06, 0.05, '#0f1113'); // Earpiece.
+      w.box(0.07, 0.67, 0.122, 0.012, 0.08, 0.01, '#8a5a44'); // Scar.
+    },
+  }),
+
+  // Syndicate enforcers share the crowd's limbs. PedestrianPool draws these two parts for them.
+  enforcer: (m) => {
+    const root = new THREE.Group();
+    const add = (name, build) => root.add(part(m, name, build));
+    add('torso', (w) => {
+      w.box(0, 0, 0, 0.34, 0.12, 0.2, '#1a1a1e');
+      w.box(0, 0.1, 0, 0.38, 0.44, 0.23, '#5a1620', { taper: 1.12 }); // Oxblood hoodie.
+      w.box(0, 0.16, 0, 0.42, 0.34, 0.28, '#19191d', { taper: 1.05 }); // Black vest.
+      w.box(0, 0.42, 0.145, 0.16, 0.03, 0.02, '#d8b04a'); // Gold chain.
+    });
+    add('head', (w) => {
+      w.box(0, 0, 0, 0.12, 0.08, 0.12, '#c08a66');
+      w.box(0, 0.06, 0.01, 0.2, 0.24, 0.21, '#c08a66');
+      w.box(0, 0.05, 0.02, 0.215, 0.11, 0.215, '#5a1620'); // Bandana.
+      w.box(0, 0.24, 0, 0.225, 0.09, 0.24, '#141417'); // Cap.
+      w.box(0, 0.24, 0.16, 0.18, 0.025, 0.12, '#141417');
+    });
+    return root;
+  },
+
+  // Folding table with Ray's blueprint on it.
+  plan_table: (m) => part(m, 'plan_table', (w) => {
+    w.box(0, 0.82, 0, 1.9, 0.06, 1, '#7a5a3c', { bottom: true });
+    for (const x of [-0.85, 0.85]) for (const z of [-0.4, 0.4]) w.box(x, 0, z, 0.07, 0.82, 0.07, '#4d3a28');
+    w.box(0, 0.885, 0, 1.4, 0.012, 0.8, '#2459a6');
+    for (const [x, z, a, b] of [[0, -0.25, 1.1, 0.02], [0, 0.25, 1.1, 0.02], [-0.55, 0, 0.02, 0.5], [0.55, 0, 0.02, 0.5], [0.1, 0, 0.02, 0.5], [-0.2, 0.05, 0.6, 0.02]]) w.box(x, 0.898, z, a, 0.006, b, '#dfe9f7');
+    w.box(0.36, 0.898, 0.08, 0.24, 0.008, 0.2, '#e2553c'); // The vault.
+    w.box(-0.8, 0.88, 0.32, 0.14, 0.14, 0.14, '#e7e2d3');
+  }),
+
+  briefcase: (m) => part(m, 'briefcase', (w) => {
+    w.box(0, 0, 0, 0.5, 0.34, 0.13, '#23262b');
+    w.box(0, 0.34, 0, 0.16, 0.05, 0.03, '#c9ced3');
   }),
 
   tree: (m) => part(m, 'tree', (w) => {

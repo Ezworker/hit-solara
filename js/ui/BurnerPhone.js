@@ -4,7 +4,8 @@ import { portrait } from './portraits.js';
 
 export class BurnerPhone {
   // crew: [{ id, name, role }]. price: Big Lou's delivery fee.
-  // events: { onCrew(id), onLou(), onSave(), onCustomize(), stats() => [[label, value]] }
+  // events: { onCrew(id), onLou(), onSave(), onCustomize(), onGps(), stats() => [[label, value]],
+  // log() => [{ number, title, state }] }
   constructor(root, crew, price, events) {
     Object.assign(this, { root, crew, events });
     const contact = (id, name, note) => `<button type="button" data-contact="${id}">${portrait(id)}<span>${name}<small>${note}</small></span><i>›</i></button>`;
@@ -16,13 +17,15 @@ export class BurnerPhone {
         ${contact('lou', "Big Lou's Mechanic", `Car delivery $${price}`)}
         <p class="reply" role="status" hidden></p>
         <h3>Mission log</h3>
-        <div class="card">${ICONS.log}<span>Prologue and Chapter 1<small>Locked until Phase 5</small></span></div>
+        <ol class="log"></ol>
+        <button type="button" class="tool" data-tool="gps">${ICONS.log}<span>Set GPS to Next Mission</span></button>
         <dl></dl>
         <button type="button" class="tool" data-tool="save">${ICONS.save}<span>Quick Save</span></button>
         <button type="button" class="tool" data-tool="hud">${ICONS.layout}<span>Customize HUD</span></button>
       </div></div>`;
     this.reply = root.querySelector('.reply');
     this.stats = root.querySelector('dl');
+    this.log = root.querySelector('.log');
     this.clock = root.querySelector('time');
     root.querySelector('.hang-up').addEventListener('click', () => this.close());
     root.addEventListener('click', (e) => {
@@ -33,6 +36,7 @@ export class BurnerPhone {
       else if (who) events.onCrew(who);
       else if (tool === 'save') events.onSave();
       else if (tool === 'hud') events.onCustomize();
+      else if (tool === 'gps') events.onGps();
     });
   }
 
@@ -65,6 +69,16 @@ export class BurnerPhone {
   refresh() {
     if (!this.open) return;
     const now = new Date();
+    const notes = { done: 'Passed', active: 'In progress', next: 'Go to ★', locked: 'Locked' };
+    this.log.replaceChildren(...this.events.log().map(({ number, title, state }) => {
+      const item = document.createElement('li');
+      item.className = state;
+      item.textContent = state === 'locked' ? number : `${number}: ${title}`;
+      const note = document.createElement('small');
+      note.textContent = notes[state];
+      item.append(note);
+      return item;
+    }));
     this.clock.textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
     this.stats.replaceChildren(...this.events.stats().flatMap(([label, value]) => {
       const dt = document.createElement('dt');

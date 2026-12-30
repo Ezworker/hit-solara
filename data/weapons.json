@@ -4,7 +4,7 @@
     { "id": "shotgun", "label": "Shotgun" }, { "id": "smg", "label": "SMG" }, { "id": "rifle", "label": "Rifle" },
     { "id": "sniper", "label": "Sniper" }, { "id": "explosives", "label": "Explosives" }
   ],
-  "start": ["unarmed", "pistol", "smg", "shotgun", "grenade"],
+  "start": ["unarmed", "wrench", "pistol"],
   "startWith": "pistol",
   "critical": 2.5,
   "vehicleDamage": 0.13,
@@ -13,7 +13,7 @@
     "unarmed":  { "slot": "unarmed", "name": "Unarmed", "kind": "melee", "damage": 15, "rate": 0.42, "range": 2, "push": 4 },
     "wrench":   { "slot": "melee", "price": 80, "name": "Wrench", "kind": "melee", "damage": 40, "rate": 0.6, "range": 2.2, "push": 6 },
     "baton":    { "slot": "melee", "price": 120, "name": "Baton", "kind": "melee", "damage": 32, "rate": 0.45, "range": 2.2, "push": 5 },
-    "pistol":   { "slot": "pistol", "price": 450, "name": "9mm Pistol", "kind": "gun", "mag": 15, "reserve": 45, "max": 180, "damage": 26, "rate": 0.24, "range": 55, "spread": 0.02, "reload": 1.2, "kick": 0.05, "push": 3, "driveBy": true, "sound": { "tone": 1900, "decay": 0.16, "gain": 0.5, "thump": 150 } },
+    "pistol":   { "slot": "pistol", "price": 450, "name": "Compact 9mm Pistol", "kind": "gun", "mag": 15, "reserve": 45, "max": 180, "damage": 26, "rate": 0.24, "range": 55, "spread": 0.02, "reload": 1.2, "kick": 0.05, "push": 3, "driveBy": true, "sound": { "tone": 1900, "decay": 0.16, "gain": 0.5, "thump": 150 } },
     "revolver": { "slot": "pistol", "price": 900, "name": ".357 Revolver", "kind": "gun", "mag": 6, "reserve": 24, "max": 72, "damage": 64, "rate": 0.5, "range": 60, "spread": 0.016, "reload": 2.2, "kick": 0.12, "push": 6, "driveBy": true, "sound": { "tone": 1300, "decay": 0.28, "gain": 0.7, "thump": 95 } },
     "shotgun":  { "slot": "shotgun", "price": 1200, "name": "Pump Shotgun", "kind": "gun", "mag": 8, "reserve": 32, "max": 96, "damage": 15, "pellets": 8, "rate": 0.85, "range": 28, "spread": 0.075, "reload": 2.4, "kick": 0.18, "push": 3, "sound": { "tone": 850, "decay": 0.38, "gain": 0.8, "thump": 75 } },
     "smg":      { "slot": "smg", "price": 1800, "name": "Micro-SMG", "kind": "gun", "mag": 30, "reserve": 120, "max": 360, "damage": 15, "rate": 0.085, "range": 45, "spread": 0.04, "reload": 1.6, "kick": 0.035, "push": 2, "driveBy": true, "sound": { "tone": 2500, "decay": 0.1, "gain": 0.36, "thump": 180 } },

@@ -31,7 +31,7 @@ export class DamageSystem {
     const y = v.physics.y + 0.5;
     if (speed > threshold) {
       // Police rams shove hard but wear the player's car down slowly, so chases last.
-      const ram = v.manned && from?.spec.police ? policeRam : 1;
+      const ram = v.manned && (from?.spec.police || from?.driver?.gang) ? policeRam : 1;
       const amount = ram * (speed - threshold) * (front ? frontScale : rear ? frontScale * 0.8 : sideScale);
       this.particles.emit('spark', Math.min(26, 6 + speed), x, y, z, v.physics.vx * 0.3, 1, v.physics.vz * 0.3);
       this.hurt(v, amount, rear ? 'bumper_R' : 'bumper_F');
@@ -39,7 +39,7 @@ export class DamageSystem {
       if (v.manned && front && from?.spec.police) this.hooks.ram(x, z);
     } else if (grinding) {
       if (Math.random() < 0.5) this.particles.emit('spark', 2, x, y, z, v.physics.vx * 0.5, 0.5, v.physics.vz * 0.5);
-      this.hurt(v, scrape * dt * (from?.spec.police ? policeRam : 1), 'bumper_F');
+      this.hurt(v, scrape * dt * (from?.spec.police || from?.driver?.gang ? policeRam : 1), 'bumper_F');
     }
   }
 

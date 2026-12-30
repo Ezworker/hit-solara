@@ -9,13 +9,13 @@ const [
   { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { createEnvironment },
   { VehicleManager }, { PlayerController }, { CameraRig }, { HUDController },
   { City }, { unlockAudio }, { ActionLayer }, { Minimap },
-  { Sandbox },
+  { Sandbox }, { MissionEngine },
 ] = await Promise.all([
   import('./core/AssetManager.js'), import('./core/BubbleLoader.js'), import('./core/Collision.js'), import('./core/InputManager.js'),
   import('./world/WorldMap.js'), import('./world/ChunkBuilder.js'), import('./world/BoundarySystem.js'), import('./world/Environment.js'),
   import('./entities/VehicleManager.js'), import('./entities/PlayerController.js'), import('./entities/CameraRig.js'), import('./ui/HUDController.js'),
   import('./gameplay/City.js'), import('./core/Sfx.js'), import('./gameplay/ActionLayer.js'), import('./ui/Minimap.js'),
-  import('./gameplay/Sandbox.js'),
+  import('./gameplay/Sandbox.js'), import('./gameplay/MissionEngine.js'),
 ]);
 
 async function loadJson(name) {
@@ -23,8 +23,11 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, audio, crewData, economy] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'audio', 'crew', 'economy'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story, audio, crewData, economy, missions] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'audio', 'crew', 'economy', 'missions'].map(loadJson));
+
+// Story lines name their speaker by id, so voice files can be generated per character.
+const lines = [...dialogue.lines, ...story.lines.map((line) => ({ ...line, who: line.speaker, speaker: story.speakers[line.speaker].name }))];
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
@@ -64,6 +67,7 @@ const input = new InputManager(canvas);
 const city = new City({ scene, assets, world, bubble, colliders, vehicles, population });
 let action = null; // Created below, once the HUD exists.
 let sandbox = null;
+let engine = null;
 const hud = new HUDController(document.getElementById('hud'), input, {
   districts: world.districts, graphics, slots: weapons.slots, crew: crewData.order.map((id) => ({ id, label: crewData.members[id].short })),
   onTeleport: teleport, onQuality: setQuality, onMessage: flash,
@@ -77,10 +81,15 @@ const hud = new HUDController(document.getElementById('hud'), input, {
     'Reset / flip car': () => { hud.closeMenus(); resetCar(); },
     'Reset Save Data': () => sandbox.erase(),
   },
+  devMissions: {
+    'Play Intro + Prologue': () => engine.start('prologue'),
+    ...Object.fromEntries(missions.order.slice(1).map((id, i) => [`Mission ${i + 1}`, () => engine.start(id)])),
+    'Skip Objective': () => engine.skip(),
+  },
 });
 action = new ActionLayer(
   { scene, assets, world, colliders, vehicles, city, player, rig, camera, hud },
-  { weapons, wanted: wantedData, player: playerData, dialogue, audio },
+  { weapons, wanted: wantedData, player: playerData, lines, audio },
   { enter: enterVehicle, leave: leaveVehicle, arriveAt });
 action.police.cap = quality.police;
 const minimap = new Minimap({
@@ -159,6 +168,7 @@ function spawnBoat() {
 // Repairs the current vehicle (or the character's own car, when on foot) and sets it upright: cars on the
 // nearest road, boats at the river launch.
 function resetCar() {
+  if (engine.running && !player.vehicle) return; // The story placed the cars.
   const { vehicle } = player;
   if (vehicle?.isBoat) {
     spawnBoat();
@@ -208,6 +218,11 @@ sandbox = new Sandbox(
   { crew: crewData, economy, weapons },
   { leave: leaveVehicle, settle: arrive, flash });
 arrive(player.yaw);
+engine = new MissionEngine(
+  { scene, assets, world, colliders, city, player, vehicles, rig, camera, bubble, action, hud, input, minimap, sandbox },
+  missions,
+  { enter: enterVehicle, leave: leaveVehicle, settle: arrive, arriveAt, flash });
+if (sandbox.fresh) engine.start(missions.order[0]);
 
 // --- Loop ---------------------------------------------------------------------
 const move = { x: 0, y: 0 };
@@ -222,6 +237,7 @@ function step(jump) {
   world.time += STEP;
   action.step(STEP);
   sandbox.step(STEP);
+  engine.step(STEP);
   city.stepTraffic(STEP, player);
   vehicles.step(STEP, player.vehicle, drive);
   city.step(STEP);
@@ -236,12 +252,13 @@ function step(jump) {
   }
 }
 
-const chase = { yaw: 0, speed: 0, boat: false };
+const chase = { yaw: 0, speed: 0, boat: false, view: null };
 function driveView(vehicle) {
   if (!vehicle) return null;
   chase.yaw = vehicle.physics.yaw;
   chase.speed = vehicle.physics.speed;
   chase.boat = vehicle.isBoat;
+  chase.view = vehicle.spec.view;
   return chase;
 }
 
@@ -301,7 +318,7 @@ renderer.setAnimationLoop((now) => {
 
   input.takeLook(look);
   action.frame(dt, input, look);
-  const away = sandbox.frame(dt, input); // Where the camera is, while it flies between characters.
+  const away = engine.frame(dt) ?? sandbox.frame(dt, input); // Where the camera is, while it is far from the player.
   accumulator += dt * action.timeScale;
   while (accumulator >= STEP) {
     step(jump);
@@ -320,11 +337,12 @@ renderer.setAnimationLoop((now) => {
 
   for (const k of ['x', 'y', 'z']) target[k] = b.prev[k] + (b[k] - b.prev[k]) * alpha;
   const { combat } = action;
-  if (!sandbox.moveCamera(dt)) rig.update(dt, look, target, driveView(player.vehicle), combat.ads ? { zoom: combat.spec(combat.active).zoom ?? 0 } : null, player.crouching);
+  if (!engine.cutscene.playing && !sandbox.moveCamera(dt)) rig.update(dt, look, target, driveView(player.vehicle), combat.ads ? { zoom: combat.spec(combat.active).zoom ?? 0 } : null, player.crouching);
   city.setView(camera, rig.yaw);
   city.render(alpha, dt * action.timeScale, camera, canvas.height);
   action.render(alpha, dt * action.timeScale);
   sandbox.render(now / 1000);
+  engine.render(now / 1000);
   if (away) environment.follow(away.x, away.z);
   else environment.follow(target.x, target.z);
 
@@ -337,7 +355,7 @@ renderer.setAnimationLoop((now) => {
   const here = world.getDistrictAt(b.x, b.z);
   if (here && here !== district && !away) {
     district = here;
-    hud.showDistrict(here.name);
+    if (!engine.running) hud.showDistrict(here.name);
   }
 
   renderer.render(scene, camera);

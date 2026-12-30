@@ -35,8 +35,8 @@ export class FocusMode {
     }
     this.marks = {
       colorOf: (o) => {
-        if (this.isHostile(o) && o.role === 'civ') return colors.hostile;
-        return o.role === 'civ' ? null : colors.police;
+        if (o.role === 'civ' || o.role === 'gang') return this.isHostile(o) ? colors.hostile : null;
+        return o.role === 'ally' ? null : colors.police;
       },
       add: (part, matrix, color) => {
         const mesh = this.parts[part];

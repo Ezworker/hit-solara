@@ -1,12 +1,14 @@
 // Builds the touch HUD, binds its controls, and swaps it between on-foot and driving layouts.
 import { ICONS } from './icons.js';
+import { ControlsGuide } from './ControlsGuide.js';
 import { CrewWheel } from './CrewWheel.js';
 import { HUDEditor } from './HUDEditor.js';
 import { ShopPanel } from './ShopPanel.js';
 import { STATUS_MARKUP, StatusHud } from './StatusHud.js';
+import { TutorialHints } from './TutorialHints.js';
 import { WeaponWheel } from './WeaponWheel.js';
 
-const KEYS = { steer: 'hitSolara.steerMode', quality: 'hitSolara.graphics', banner: 'hitSolara.bannerPosition' };
+const KEYS = { steer: 'hitSolara.steerMode', quality: 'hitSolara.graphics', banner: 'hitSolara.bannerPosition', hints: 'hitSolara.hints' };
 
 const pad = (id, icon, label, classes = 'round') => `<button id="btn-${id}" class="pad glass ${classes}" type="button" aria-label="${label}">${ICONS[icon]}<small>${label}</small></button>`;
 
@@ -42,10 +44,11 @@ const MARKUP = `
   <div id="full-map" hidden><canvas></canvas><button class="glass close" type="button">CLOSE</button>
     <div class="zoom"><button class="glass" type="button" data-zoom="in" aria-label="Zoom in">+</button><button class="glass" type="button" data-zoom="out" aria-label="Zoom out">−</button><button class="glass" type="button" data-zoom="reset">Reset</button></div>
     <div class="legend"><p>Tap: set or clear waypoint. Pinch or scroll: zoom. Drag: pan.</p>
-      <span class="safehouse">${ICONS.house}Safehouse</span><span class="garage">${ICONS.garage}Garage</span><span class="guns">${ICONS.pistol}Gun shop</span><span class="store">${ICONS.cart}Store</span></div></div>
+      <span class="story">★ Next mission</span><span class="safehouse">${ICONS.house}Safehouse</span><span class="garage">${ICONS.garage}Garage</span><span class="guns">${ICONS.pistol}Gun shop</span><span class="store">${ICONS.cart}Store</span></div></div>
   <div id="shop" class="glass" hidden></div>
   <div id="phone" hidden></div>
   <div id="hud-editor" hidden></div>
+  <div id="guide" class="glass" role="dialog" aria-label="Controls guide" hidden></div>
   <button id="phone-toggle" class="glass menu-toggle" type="button" aria-label="Burner phone">${ICONS.mobile}</button>
   <button id="more-toggle" class="glass menu-toggle" type="button" aria-expanded="false" aria-label="Menu">≡</button>
   <div id="more" hidden>
@@ -60,13 +63,17 @@ const MARKUP = `
     <div id="qualities" class="row"></div>
     <strong>Subtitles and banners</strong>
     <div class="row"><button type="button" data-banner="bottom">Bottom</button><button type="button" data-banner="top">Top</button></div>
-    <button id="btn-customize" type="button">Customize HUD</button>
+    <strong>Tutorial hints</strong>
+    <div class="row"><button type="button" data-hints="on">On</button><button type="button" data-hints="off">Off</button></div>
+    <div class="row"><button id="btn-customize" type="button">Customize HUD</button><button id="btn-guide" type="button">Controls guide</button></div>
   </section>
   <section id="dev-panel" class="glass menu" aria-label="Dev tools" hidden>
     <strong>Teleport</strong>
     <div id="teleports" class="grid"></div>
     <strong>Test</strong>
     <div id="dev-actions" class="grid"></div>
+    <strong>Missions</strong>
+    <div id="dev-missions" class="grid"></div>
   </section>`;
 
 const BUTTONS = [
@@ -91,8 +98,8 @@ function save(key, value) {
 }
 
 export class HUDController extends StatusHud {
-  // devActions: { label: handler } for the DEV menu.
-  constructor(root, input, { districts, graphics, slots, crew, devActions, onTeleport, onQuality, onMessage }) {
+  // devActions and devMissions: { label: handler } for the DEV menu.
+  constructor(root, input, { districts, graphics, slots, crew, devActions, devMissions, onTeleport, onQuality, onMessage }) {
     root.innerHTML = MARKUP;
     super(root);
     this.root = root;
@@ -120,7 +127,10 @@ export class HUDController extends StatusHud {
     this.crewWheel.bindHold($('who'));
     this.shop = new ShopPanel($('shop'));
     this.editor = new HUDEditor(this, $('hud-editor'), { onOpen: () => this.onEditor(true), onClose: () => this.onEditor(false), onMessage });
-    this.onEditor = () => {}; // Set by Sandbox.js, as are phone, onCrew and crewWheel.contents.
+    this.hints = new TutorialHints(root);
+    this.guide = new ControlsGuide($('guide'), (open) => this.onGuide?.(open));
+    $('btn-guide').addEventListener('click', () => { this.closeMore(); this.guide.show(); });
+    this.onEditor = () => {}; // Set by Sandbox.js, as are phone, onCrew, onGuide and crewWheel.contents.
     $('btn-customize').addEventListener('click', () => { this.closeMore(); this.editor.open(); });
     $('phone-toggle').addEventListener('click', () => this.phone.toggle());
 
@@ -148,25 +158,29 @@ export class HUDController extends StatusHud {
     };
     for (const { id, name } of districts) add($('teleports'), name, () => { this.closeMenus(); onTeleport(id); });
     for (const [label, action] of Object.entries(devActions)) add($('dev-actions'), label, action);
+    for (const [label, action] of Object.entries(devMissions)) add($('dev-missions'), label, () => { this.closeMore(); action(); });
     for (const [level, { label }] of Object.entries(graphics.levels)) add($('qualities'), label, () => this.choose('quality', level)).dataset.quality = level;
     for (const b of root.querySelectorAll('[data-steer]')) b.addEventListener('click', () => this.choose('steer', b.dataset.steer));
     for (const b of root.querySelectorAll('[data-banner]')) b.addEventListener('click', () => this.choose('banner', b.dataset.banner));
+    for (const b of root.querySelectorAll('[data-hints]')) b.addEventListener('click', () => this.choose('hints', b.dataset.hints));
 
     this.onQuality = (level) => onQuality(graphics.levels[level]);
     const saved = load(KEYS.quality);
     this.choose('quality', graphics.levels[saved] ? saved : graphics.default);
     this.choose('steer', load(KEYS.steer) === 'stick' ? 'stick' : 'buttons');
     this.choose('banner', load(KEYS.banner) === 'top' ? 'top' : 'bottom');
+    this.choose('hints', load(KEYS.hints) === 'off' ? 'off' : 'on');
     this.setDriving(null);
   }
 
-  // Applies and remembers one setting: 'steer', 'quality' or 'banner'.
+  // Applies and remembers one setting: 'steer', 'quality', 'banner' or 'hints'.
   choose(setting, value) {
     this.input.clear();
     for (const b of this.root.querySelectorAll(`button[data-${setting}]`)) b.setAttribute('aria-pressed', String(b.dataset[setting] === value));
     this.root.dataset[setting] = value;
     save(KEYS[setting], value);
     if (setting === 'quality') this.onQuality(value);
+    if (setting === 'hints') this.hints.setEnabled(value === 'on');
   }
 
   bindFullscreen(button, onMessage) {
@@ -217,6 +231,7 @@ export class HUDController extends StatusHud {
 
   closeOverlays() {
     this.closeMore();
+    this.guide.close();
     this.wheel.close();
     this.crewWheel.close();
     this.phone?.close();

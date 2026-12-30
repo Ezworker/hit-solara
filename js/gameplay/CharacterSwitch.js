@@ -18,6 +18,8 @@ export class CharacterSwitch {
     this.members = Object.fromEntries(data.order.map((id) => [id, { id, ...data.members[id], health, focus, y: undefined }]));
     this.active = data.start;
     this.flight = null;
+    this.lock = null; // Missions: (id) => why that character is not available, or null.
+    this.forced = false; // Missions: allowed even while the police are watching.
   }
 
   get member() { return this.members[this.active]; }
@@ -52,7 +54,9 @@ export class CharacterSwitch {
   obstacle(id) {
     const { action, player } = this;
     if (this.flight || id === this.active) return '';
-    if (action.wanted.state === 'pursuit') return 'Cannot switch while the police can see you';
+    const locked = this.lock?.(id);
+    if (locked) return locked;
+    if (action.wanted.state === 'pursuit' && !this.forced) return 'Cannot switch while the police can see you';
     if (action.ending || action.jack.active || player.stun > 0) return 'Cannot switch right now';
     return null;
   }
@@ -64,7 +68,7 @@ export class CharacterSwitch {
       if (why) this.events.blocked(why);
       return false;
     }
-    this.events.depart();
+    this.events.depart(id);
     this.store();
     const from = this.member;
     const to = this.members[id];

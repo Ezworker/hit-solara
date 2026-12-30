@@ -17,6 +17,7 @@
     {"id": "vehicle_sedan_1", "tag": "vehicle_sedan", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is driving a sedan."},
     {"id": "vehicle_pickup_1", "tag": "vehicle_pickup", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is driving a pickup truck."},
     {"id": "vehicle_police_1", "tag": "vehicle_police", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect has stolen a police vehicle. Repeat, a police vehicle."},
+    {"id": "vehicle_semi_truck_1", "tag": "vehicle_semi_truck", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is driving an armoured rig. Do not stand in front of it."},
     {"id": "vehicle_speedboat_1", "tag": "vehicle_speedboat", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is on the water. Get someone to the shoreline."},
     {"id": "roadblock_soon_1", "tag": "roadblock_soon", "channel": "police_radio", "speaker": "Dispatch", "text": "Setting up a roadblock ahead of the suspect."},
     {"id": "roadblock_soon_2", "tag": "roadblock_soon", "channel": "police_radio", "speaker": "Dispatch", "text": "Spike strips going down. Stand by on the road ahead."},
