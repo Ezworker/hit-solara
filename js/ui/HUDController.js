@@ -48,6 +48,7 @@ const MARKUP = `
   <div id="shop" class="glass" hidden></div>
   <div id="phone" hidden></div>
   <div id="hud-editor" hidden></div>
+  <div id="heist-board" role="dialog" aria-label="Heist planning board" hidden></div>
   <div id="guide" class="glass" role="dialog" aria-label="Controls guide" hidden></div>
   <button id="phone-toggle" class="glass menu-toggle" type="button" aria-label="Burner phone">${ICONS.mobile}</button>
   <button id="more-toggle" class="glass menu-toggle" type="button" aria-expanded="false" aria-label="Menu">≡</button>
@@ -69,10 +70,11 @@ const MARKUP = `
   </section>
   <section id="dev-panel" class="glass menu" aria-label="Dev tools" hidden>
     <strong>Teleport</strong>
-    <div id="teleports" class="grid"></div>
+    <div id="teleports" class="grid five"></div>
     <strong>Test</strong>
     <div id="dev-actions" class="grid"></div>
     <strong>Missions</strong>
+    <div id="dev-jumps" class="grid ten"></div>
     <div id="dev-missions" class="grid"></div>
   </section>`;
 
@@ -98,8 +100,8 @@ function save(key, value) {
 }
 
 export class HUDController extends StatusHud {
-  // devActions and devMissions: { label: handler } for the DEV menu.
-  constructor(root, input, { districts, graphics, slots, crew, devActions, devMissions, onTeleport, onQuality, onMessage }) {
+  // devActions, devJumps and devMissions: { label: handler } for the DEV menu.
+  constructor(root, input, { districts, graphics, slots, crew, devActions, devJumps, devMissions, onTeleport, onQuality, onMessage }) {
     root.innerHTML = MARKUP;
     super(root);
     this.root = root;
@@ -158,6 +160,7 @@ export class HUDController extends StatusHud {
     };
     for (const { id, name } of districts) add($('teleports'), name, () => { this.closeMenus(); onTeleport(id); });
     for (const [label, action] of Object.entries(devActions)) add($('dev-actions'), label, action);
+    for (const [label, action] of Object.entries(devJumps)) add($('dev-jumps'), label, () => { this.closeMore(); action(); }).setAttribute('aria-label', `Jump to mission ${label}`);
     for (const [label, action] of Object.entries(devMissions)) add($('dev-missions'), label, () => { this.closeMore(); action(); });
     for (const [level, { label }] of Object.entries(graphics.levels)) add($('qualities'), label, () => this.choose('quality', level)).dataset.quality = level;
     for (const b of root.querySelectorAll('[data-steer]')) b.addEventListener('click', () => this.choose('steer', b.dataset.steer));
@@ -215,6 +218,12 @@ export class HUDController extends StatusHud {
     });
   }
 
+  // A mission wants the player to call someone: the phone button pulses gold.
+  setCalling(on) {
+    document.getElementById('phone-toggle').classList.toggle('calling', on);
+    this.phone?.setCalling(on);
+  }
+
   closeMore() {
     document.getElementById('more').hidden = true;
     document.getElementById('more-toggle').setAttribute('aria-expanded', 'false');
@@ -232,6 +241,7 @@ export class HUDController extends StatusHud {
   closeOverlays() {
     this.closeMore();
     this.guide.close();
+    this.heistBoard?.close();
     this.wheel.close();
     this.crewWheel.close();
     this.phone?.close();

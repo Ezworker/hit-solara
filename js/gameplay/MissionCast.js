@@ -7,6 +7,7 @@ const SOUND = {
   rifle: { tone: 1500, decay: 0.17, gain: 0.42, thump: 110 },
   shotgun: { tone: 850, decay: 0.32, gain: 0.5, thump: 75 },
 };
+const UNIFORM = { shirts: ['#5c6470'], pants: ['#23262c'] };
 const COVER_REACH = 10;
 const CATCH_UP = 45; // Left this far behind, a companion rejoins out of sight.
 const nearby = [];
@@ -20,6 +21,7 @@ export class MissionCast {
     this.people = city.pedestrians;
     this.allies = new Map(); // crew id -> person
     this.enemies = [];
+    this.bystanders = []; // Guards and shoppers who only stand around.
     this.staged = false; // A cutscene is running: stand still.
     this.rivals = () => []; // Syndicate vehicles, set by MissionEngine.
   }
@@ -138,17 +140,34 @@ export class MissionCast {
 
   // --- Enforcers -------------------------------------------------------------
 
-  // def: { x, z, yaw, gun, calm }. calm guards wait until they notice trouble.
-  addEnemy(group, { x, z, yaw = 0, gun = 'pistol', calm = false }) {
-    const role = this.roles[gun === 'pistol' ? 'enforcer' : `enforcer_${gun}`];
+  // def: { x, z, yaw, gun, calm, plain, figure, health }. calm guards wait until they notice trouble. plain ones
+  // wear a company uniform. figure gives a boss their own model.
+  addEnemy(group, { x, z, yaw = 0, gun = 'pistol', calm = false, plain = false, figure, health }) {
+    const base = this.roles[gun === 'pistol' ? 'enforcer' : `enforcer_${gun}`];
+    const role = health ? { ...base, health } : base;
     this.people.makeRoom();
     const o = this.people.create(x, this.world.getGroundHeightAt(x, z), z, yaw, {
-      role: 'gang', group, keep: true, gun, calm, post: { x, z, yaw }, cool: 0.5 + Math.random(), blind: 0, plan: Math.random(), look: Math.random() * 0.3,
+      role: 'gang', group, keep: true, gun, calm, plain, figure, ...(plain ? { outfit: UNIFORM } : {}), post: { x, z, yaw }, cool: 0.5 + Math.random(), blind: 0, plan: Math.random(), look: Math.random() * 0.3,
     });
     if (!o) return;
     o.health = o.full = role.health;
     o.brain = (person, dt) => this.hunt(person, role, dt);
     this.enemies.push(o);
+  }
+
+  // { x, z, yaw, guard }
+  addBystander({ x, z, yaw = 0, guard }) {
+    this.people.makeRoom();
+    const o = this.people.create(x, this.world.getGroundHeightAt(x, z), z, yaw, {
+      keep: true, ...(guard ? { outfit: UNIFORM } : {}),
+      brain: (p, dt) => this.people.advance(p, yaw + Math.sin(this.world.time * 0.4 + p.drift * 9) * 0.7, 0, 2, dt),
+    });
+    if (o) this.bystanders.push(o);
+  }
+
+  clearBystanders() {
+    for (const o of this.bystanders) Object.assign(o, { keep: false, brain: null });
+    this.bystanders.length = 0;
   }
 
   alive(groups) {

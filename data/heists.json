@@ -1,0 +1,26 @@
+{
+  "board": { "x": -356.9, "z": -263, "r": 1.4, "at": [-354.5, 1.2, -263], "yaw": -1.5708 },
+  "vaultDoor": { "x": 358.6, "z": -90.6, "yaw": 1.5708, "openYaw": 0.1 },
+  "heists": {
+    "coral_vault": {
+      "mission": "m10", "name": "The Coral Strip Vault", "target": "Coral Strip Watch Boutique",
+      "intel": ["Six display cases and two vault trays", "Alarm box by the rear door", "Vault opens from the back hall", "Rear alley leads straight to Ocean Drive"],
+      "gross": { "smart": 110000, "loud": 130000 }, "bonus": 8000, "damage": 4000,
+      "approaches": {
+        "smart": { "name": "Smart", "tag": "Quiet, through the back", "icon": "eye", "points": ["Hacker opens a silent window", "Empty the cases before it closes", "3★ once you leave"], "risk": "Run over time and the alarm trips early." },
+        "loud": { "name": "Loud", "tag": "Smash and grab, through the front", "icon": "rifle", "points": ["Storm the front door", "Hold out until the vault opens", "Bigger total loot"], "risk": "4★ from the first second, and a roadblock on the way out." }
+      },
+      "slot": "Hacker",
+      "crew": {
+        "dex": { "name": "Dex", "grade": "Pro", "cut": 12, "window": 75, "vault": 28, "text": "75s window. Clean bypass, no surprises." },
+        "rookie": { "name": "Rookie", "grade": "Beginner", "cut": 5, "window": 35, "vault": 45, "text": "35s window. The bypass may glitch and cost you time.",
+          "glitch": { "at": 12, "cost": 6, "odds": 0.25, "say": "ch2_m10_rookie_04" } }
+      },
+      "blueprint": {
+        "size": [26, 20],
+        "rooms": [[0, 7.5, 26, 12.5, "Showroom"], [0, 0, 9.6, 7.5, "Vault"], [9.6, 0, 6.4, 7.5, ""], [16, 0, 10, 7.5, "Security"]],
+        "marks": [[22.5, 0, "Rear alley"], [13, 20, "Entrance"], [24.6, 6.6, "Alarm"], [9.6, 6.6, "Vault door"]]
+      }
+    }
+  }
+}

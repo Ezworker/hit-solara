@@ -435,7 +435,7 @@ export class PedestrianPool {
       if (person) meshes[part].setColorAt(i, person.colors[part]);
     };
     const body = (part, m, o) => {
-      if (o.role === 'gang' && meshes[`enforcer_${part}`]) place(`enforcer_${part}`, m, null);
+      if (o.role === 'gang' && !o.plain && meshes[`enforcer_${part}`]) place(`enforcer_${part}`, m, null);
       else place(part, m, o);
       if (mark) marks.add(part, m, mark);
     };

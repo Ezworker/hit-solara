@@ -61,7 +61,11 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 
 ## Story canon: Chapter 1, "Driftwood Heat"
 - Mathew and Ellie only. Intro (two years ago), Prologue "Last Call" (Ellie is arrested, 8 months pass), then Out the Gate, Last Few Bucks, Old Habits, Viktor's Villa, No Way Home. It ends in exile in Riverbend.
-- Ray Mercer, Victor Halvorsen and Agent Hale first appear in Chapter 2. Their models exist already. Viktor (Chapter 1) and Victor Halvorsen are different people.
+- Viktor (Chapters 1 and 2) and Victor Halvorsen are different people.
+
+## Story canon: Chapter 2, "Riverbend Exile"
+- Laying Low, Bad Timing (Ray Mercer joins), Loose Ends (Viktor dies), Casing the Strip (Dex, played as Ray), The Coral Strip Vault (Heist 1).
+- It ends with the vault tray tagged as Victor Halvorsen's property. Halvorsen and Agent Hale are only named so far; their models are ready for Chapter 3, "High Tide".
 - US English spelling in everything the player reads.
 
 ## Story unlocks
@@ -74,13 +78,19 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - Objective types live in `js/gameplay/Objectives.js` as `{ begin, step, skip }`. Every type needs a working `skip`, because DEV and the tests use it. One-off set pieces go in `MissionEvents.js`.
 - A stage with `checkpoint` must describe its whole setup (player, cars, allies), because Retry and DEV jumps build the scene from it alone. Heat is inherited from earlier stages.
 - `heat` on a stage is passed to `setHeatOverride`. `{ "max": 0, "frozen": true }` switches the police off.
+- Other stage keys: `patrol` (police on foot), `people` (bystanders), `maxStars` (fail above it), `patience` (slower arrests), `barricade`.
 - Mission vehicles set `vehicle.mission`, and story people set `keep`, so streaming never removes them. `cleanUp()` must undo everything a mission adds.
 - Roles in `PedestrianPool`: `civ`, `cop`/`swat`/`fed`, `gang` (Syndicate enforcers) and `ally` (companions; the player cannot hit them). `figure: 'name'` draws a person with a full hero model.
-- Story lines live in `data/dialogue_ch1.json` with ids like `ch1_m1_01` and speaker ids. Never renumber published ids: voice files use them.
+- Story lines live in `data/dialogue_ch1.json` and `data/dialogue_ch2.json`, with ids like `ch2_m6_01` and speaker ids. Never renumber published ids: voice files use them.
 - Progress is saved only when a mission is passed or exited, never in the middle of one.
 
+## Heists
+- `data/heists.json` holds each heist: gross take, approaches, crew (cut, alarm window, vault time, glitch) and blueprint. `js/gameplay/Heists.js` owns plans, payout and the vault door; `js/ui/HeistBoard.js` is the board. Add a heist there, not in code.
+- A heist mission sets `heist: true` and `variants: { smart, loud }` instead of `stages`. In its data, `$crew`, `"$window"` and `"$vault"` stand for the hired specialist and their numbers.
+- It starts from the board (at the hideout or in the phone), never from a start marker. Plans are saved in `campaign.plans`. Finished heists can be played again.
+
 ## Planned systems (build only in their phase)
-- Phase 6: Chapters 2 and 3, heist planning board, 3 heists, Ray as a playable character, offline pre-generated Edge-TTS voices.
+- Phase 6B: Chapter 3 (Missions 11 to 16), heists 2 and 3, endings, offline pre-generated Edge-TTS voices.
 
 ## Target folder tree
 ```

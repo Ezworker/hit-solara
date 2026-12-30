@@ -118,6 +118,8 @@
     { "type": "store", "x": 326, "z": -116, "turn": 2, "reserve": [9, 10] },
     { "type": "apartment", "x": 0, "z": -45, "turn": 2, "reserve": [11, 10] },
     { "type": "gas_station", "x": 344, "z": -112, "reserve": [7, 7] },
+    { "type": "boutique", "x": 362, "z": -86, "reserve": [15, 12] },
+    { "type": "warehouse", "x": -210, "z": 262, "turn": 3, "reserve": [20, 17] },
     { "type": "villa", "x": 426, "z": -96, "turn": 3, "reserve": [15, 17] },
     { "type": "salvage_yard", "x": 451, "z": 216, "turn": 3, "reserve": [15, 16] },
     { "type": "pier_cargo", "x": -138.5, "z": 392, "reserve": [1, 1] },
@@ -164,6 +166,7 @@
   "roadblock": { "road": "Highway 101 North", "z": -440 },
   "playerSpawn": { "x": 461, "z": 164, "yaw": 1.2 },
   "storySigns": [
+    { "text": "CORAL STRIP WATCHES", "x": 362, "y": 5.25, "z": -76.2, "yaw": 0, "w": 13, "h": 0.95 },
     { "text": "SOLARA COUNTY JAIL", "x": 0, "y": 6.2, "z": 24.86, "yaw": 3.1416, "w": 12, "h": 1.3 },
     { "text": "SOLARA GAS", "x": 344, "y": 4.55, "z": -115.56, "yaw": 3.1416, "w": 6, "h": 0.62 },
     { "text": "KEY SALVAGE", "x": 437.8, "y": 4.7, "z": 223.9, "yaw": -1.5708, "w": 7, "h": 0.9 }
@@ -177,7 +180,7 @@
     { "type": "sedan", "x": 470, "z": 312 },
     { "type": "sedan", "x": 330, "z": -250 },
     { "type": "sedan", "x": 300, "z": -200 },
-    { "type": "pickup", "x": 395, "z": -100 },
+    { "type": "pickup", "x": 436, "z": -40 },
     { "type": "sedan", "x": -30, "z": -20 },
     { "type": "sedan", "x": 60, "z": -60 },
     { "type": "sedan", "x": -120, "z": -180 },

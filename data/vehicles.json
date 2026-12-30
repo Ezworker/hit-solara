@@ -35,6 +35,13 @@
     "maxSteer": 0.55, "steerFalloff": 0.045, "halfWidth": 1.2, "halfLength": 2.9, "height": 2.4,
     "wheelBase": 3.4, "track": 1.95, "wheelRadius": 0.5, "sag": 0.18, "damping": 0.55, "mass": 3.6, "armor": 0.35
   },
+  "armored_truck": {
+    "name": "Payroll Truck",
+    "topSpeed": 30, "reverseSpeed": 8, "accel": 7, "brake": 15, "grip": 13, "handbrakeGrip": 6,
+    "maxSteer": 0.56, "steerFalloff": 0.045, "halfWidth": 1.2, "halfLength": 3.25, "height": 2.7,
+    "wheelBase": 3.8, "track": 1.95, "wheelRadius": 0.5, "sag": 0.18, "damping": 0.6, "mass": 5, "armor": 0.25,
+    "view": { "distance": 11.5, "height": 2.9, "pitch": 0.27 }
+  },
   "fed_suv": {
     "name": "Federal SUV", "police": true,
     "topSpeed": 52, "reverseSpeed": 13, "accel": 12, "brake": 21, "grip": 15, "handbrakeGrip": 5,

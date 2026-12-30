@@ -70,6 +70,15 @@ export class FocusMode {
     colliders.add('safes', points.filter((p) => p.kind === 'loot').map((p) => makeBox(p.x, p.z, 0.45, 0.4, -1, 1.1, p.yaw)));
   }
 
+  // A glowing box the size of something worth looking at. The caller places it, shows it and removes it.
+  outline([w, h, d], kind) {
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), this.materials[kind]);
+    mark.renderOrder = 5;
+    mark.visible = false;
+    this.scene.add(mark);
+    return mark;
+  }
+
   toggle() {
     if (this.active) this.stop();
     else if (this.state.focus >= this.config.minimum) {

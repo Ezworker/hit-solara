@@ -670,6 +670,8 @@ button {
 #phone .log li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
 #phone .log li::before { content: "○"; color: var(--text-dim); }
 #phone .log li small { flex: none; margin-left: auto; }
+#phone .log .chapter { color: #ffc43d; font-size: 10px; letter-spacing: 0.04em; }
+#phone .log .chapter::before { display: none; }
 #phone .log .done::before { content: "✓"; color: #5be08a; }
 #phone .log :is(.next, .active)::before { content: "★"; color: #ffc43d; }
 #phone .log :is(.next, .active) { font-weight: 700; }
@@ -775,8 +777,10 @@ button {
   scrollbar-width: thin;
 }
 
-#hud #dev-panel { width: 452px; }
+#hud #dev-panel { width: 496px; }
 #dev-panel .grid { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+#dev-panel .five { grid-template-columns: repeat(5, 1fr); }
+#dev-panel .ten { grid-template-columns: repeat(10, 1fr); }
 #dev-panel strong { font-size: 12px; }
 #dev-panel button { min-width: 0; padding: 0 3px; font-size: 11px; line-height: 1.15; }
 .menu .row { display: flex; gap: 6px; }
@@ -805,6 +809,7 @@ button {
   #hud .menu strong { font-size: 12px; }
   #hud #dev-panel { width: 296px; }
   #dev-panel .grid { grid-template-columns: repeat(3, 1fr); }
+  #dev-panel .ten { grid-template-columns: repeat(5, 1fr); }
   #shop { width: 53vw; padding: 8px; }
   #hud #who { min-width: 74px; padding: 0 5px; font-size: 13px; }
   #shop .rows button { gap: 6px; padding: 0 7px; font-size: 12px; line-height: 1.15; }

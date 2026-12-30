@@ -12,7 +12,7 @@ export class MissionHud {
       <div class="fade"></div>
       <div class="toast glass" role="status"></div>
       <section class="card passed" role="dialog" aria-label="Mission passed" hidden>
-        <h2>MISSION PASSED</h2><p class="title"></p><p class="reward"></p><p class="perk"></p><p class="next"></p>
+        <h2>MISSION PASSED</h2><p class="title"></p><table class="split"></table><p class="reward"></p><p class="perk"></p><p class="next"></p>
         <button type="button" class="go">CONTINUE</button></section>
       <section class="card failed" role="alertdialog" aria-label="Mission failed" hidden>
         <h2>MISSION FAILED</h2><p class="title"></p><p class="reason"></p><p class="detail"></p>
@@ -73,10 +73,20 @@ export class MissionHud {
     card.hidden = false;
   }
 
-  showPassed({ chapter, title, reward, perk, next }) {
+  // rows: [[label, amount]] for a heist's itemized payout.
+  showPassed({ chapter, title, reward, rows, perk, next }) {
+    const money = (n) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US')}`;
+    this.passed.querySelector('h2').textContent = rows ? 'HEIST PASSED' : 'MISSION PASSED';
+    const table = this.passed.querySelector('.split');
+    table.hidden = !rows;
+    table.innerHTML = (rows ?? []).map(([name, n]) => `<tr class="${n < 0 ? 'minus' : ''}"><th>${name}</th><td>${money(n)}</td></tr>`).join('') + (rows ? '<tr class="net"><th>Net crew payout</th><td></td></tr>' : '');
     this.fill(this.passed, { title: `${chapter}: ${title}`, reward: reward ? `+$${reward.toLocaleString('en-US')}` : '', perk, next });
+    if (rows) {
+      table.querySelector('.net td').textContent = money(reward);
+      this.passed.querySelector('.reward').hidden = true;
+    }
     clearTimeout(this.passedTimer);
-    this.passedTimer = setTimeout(() => { this.passed.hidden = true; }, PASSED * 1000);
+    if (!rows) this.passedTimer = setTimeout(() => { this.passed.hidden = true; }, PASSED * 1000); // A payout waits to be read.
   }
 
   showFailed({ title, reason, detail, onRetry, onExit }) {

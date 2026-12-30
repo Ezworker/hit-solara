@@ -5,6 +5,7 @@ import { MissionHud } from '../ui/MissionHud.js';
 import { Beacons } from '../world/Beacons.js';
 import { ChaseVehicles } from './ChaseVehicles.js';
 import { Cutscene } from './Cutscene.js';
+import { Heists } from './Heists.js';
 import { MissionCast } from './MissionCast.js';
 import { buildBarricade } from './MissionEvents.js';
 import { OBJECTIVES } from './Objectives.js';
@@ -20,10 +21,12 @@ export class MissionEngine {
     this.run = null; // The mission in progress.
     this.cars = new Map(); // id in the mission's "vehicles" -> vehicle
     this.props = []; // Barricade vehicles.
+    this.loot = []; // Things to pick up in "collect" stages.
     this.beacons = new Beacons(scene, world);
     this.ui = new MissionHud(document.body);
     this.cast = new MissionCast({ world, colliders, city, player, action, vehicles, roles: data.roles });
     this.chase = new ChaseVehicles({ vehicles, colliders, police: action.police, city, config: data.chasers });
+    this.convoy = null; // A vehicle being followed.
     this.cast.rivals = () => this.chase.active;
     this.extras = new Map(); // Characters who only exist in the current cutscene.
     this.cutscene = new Cutscene({ camera, world, colliders, voice: action.voice, ui: this.ui, find: (id) => this.find(id), stage: (place) => this.placeAll(place) });
@@ -41,6 +44,7 @@ export class MissionEngine {
     };
     sandbox.story = this;
     hud.hints.watch = this.watchers();
+    this.heists = new Heists(game, data.heists, this);
   }
 
   get campaign() { return this.sandbox.campaign; }
@@ -50,7 +54,13 @@ export class MissionEngine {
   get nextId() { return this.data.order.find((id) => !this.campaign.done.includes(id)) ?? null; }
 
   mission(id) { return this.data.missions[id]; }
-  nameOf(id) { return this.sandbox.crew.members[id]?.short ?? id; }
+  nameOf(id) { return this.sandbox.crew.members[id]?.short ?? this.data.roles[id]?.name ?? id; }
+
+  // Heists have one list of stages per approach.
+  stagesOf(id) {
+    const def = this.mission(id);
+    return this.heists.resolve(def.variants?.[this.heists.approachOf(id)] ?? def.stages, id);
+  }
 
   // The body on screen for a character id, or the player's vehicle for 'car'.
   find(id) {
@@ -102,10 +112,11 @@ export class MissionEngine {
     action.wanted.reset();
     action.radio.reset();
     if (bag) this.unpack(bag);
-    const def = this.mission(id);
+    const def = { ...this.mission(id), stages: this.stagesOf(id) };
     sandbox.unlocks.grant(this.grants(id, 'start'));
     while (!def.stages[from].checkpoint) from--;
-    this.run = { id, def, index: from, checkpoint: from, stage: null, time: 0, officers: 0, bag: this.pack() };
+    this.run = { id, def, index: from, checkpoint: from, stage: null, time: 0, officers: 0, loot: bag?.loot ?? null, bag: null };
+    this.run.bag = this.pack();
     action.toughness = def.toughness ?? this.data.toughness;
     action.police.patience = this.data.patience;
     sandbox.crew.lock = this.crewLock;
@@ -150,7 +161,7 @@ export class MissionEngine {
 
   pack() {
     const { state, combat } = this.action;
-    return { cash: state.cash, armor: state.armor, current: combat.current, owned: [...combat.owned].map(([id, ammo]) => [id, { ...ammo }]) };
+    return { loot: this.run?.loot ?? null, cash: state.cash, armor: state.armor, current: combat.current, owned: [...combat.owned].map(([id, ammo]) => [id, { ...ammo }]) };
   }
 
   unpack({ cash, armor, current, owned }) {
@@ -168,6 +179,7 @@ export class MissionEngine {
     this.showProp(null);
     this.cast.clear();
     this.chase.clear();
+    this.convoy = null;
     for (const v of this.props) {
       v.mission = false;
       if (vehicles.vehicles.includes(v) && v !== player.vehicle) vehicles.release(v);
@@ -187,6 +199,11 @@ export class MissionEngine {
     this.cars.clear();
     action.wanted.setHeatOverride(null);
     action.slowdown = 1;
+    this.cast.clearBystanders();
+    for (const prop of this.loot) this.scene.remove(prop);
+    this.loot.length = 0;
+    this.heists.setVault(false);
+    hud.setCalling(false);
     action.toughness = 1;
     action.police.patience = 1;
     action.voice.clear();
@@ -213,6 +230,7 @@ export class MissionEngine {
     }
     Object.assign(run, { index, stage: s, time: 0, officers: 0 });
     if ('heat' in s) action.wanted.setHeatOverride(s.heat);
+    action.police.patience = s.patience ?? this.data.patience;
     if (s.stars !== undefined) {
       if (s.stars) action.wanted.setStars(s.stars, this.body.x, this.body.z);
       else action.wanted.clear();
@@ -231,6 +249,9 @@ export class MissionEngine {
     }
     for (const group of [...(s.groups ?? []), ...(s.chasers ?? [])]) this.spawn(group, s.alert ?? true);
     for (const [x, z, yaw] of s.units ?? []) this.sendUnit(x, z, yaw);
+    for (const [x, z, yaw] of s.patrol ?? []) action.police.addOfficer('cop', x, this.world.getGroundHeightAt(x, z), z, yaw, { keep: true });
+    for (const one of s.people ?? []) this.cast.addBystander(one);
+    if ('vault' in s) this.heists.setVault(s.vault);
     if (s.barricade) buildBarricade(this, 'barricade', s.barricade);
     for (const id of s.say ?? []) action.voice.cue(id);
     for (const id of s.hints ?? []) hud.hints.show(id, this.data.hints[id]);
@@ -298,7 +319,7 @@ export class MissionEngine {
     car.driver = null;
     car.name = def.name ?? car.spec.name;
     vehicles.setMods(car, car.mods.armor, car.mods.engine);
-    car.toughness *= this.data.carToughness; // Story cars take a beating.
+    car.toughness *= def.carToughness ?? this.data.carToughness; // Story cars take a beating.
     this.cars.set(id, car);
     vehicles.stream(this.player.vehicle);
     return car;
@@ -376,7 +397,7 @@ export class MissionEngine {
   // --- Cutscenes -------------------------------------------------------------
 
   playScene(id) {
-    const def = this.data.cutscenes[id];
+    const def = this.run ? this.heists.resolve(this.data.cutscenes[id], this.run.id) : this.data.cutscenes[id];
     const { action, player, hud, input, rig, sandbox } = this;
     hud.closeOverlays();
     if (player.vehicle) Object.assign(player.vehicle.physics, { vx: 0, vz: 0, yawRate: 0 });
@@ -519,18 +540,19 @@ export class MissionEngine {
   }
 
   pass() {
-    const { run: { id, def }, action, campaign, sandbox } = this;
+    const { run: { id, def, loot }, action, campaign, sandbox } = this;
+    const pay = def.heist ? this.heists.payout(id, loot, (this.cars.get('ride')?.health ?? 100) / 100) : null;
     this.settleCrew();
     this.cleanUp();
     action.wanted.clear();
-    action.state.cash += def.reward;
+    action.state.cash += pay ? pay.net : def.reward;
     if (!campaign.done.includes(id)) campaign.done.push(id);
     sandbox.unlocks.grant(this.grants(id, 'pass'));
     const next = this.nextId;
     this.quiet = next;
     chime();
     this.ui.showPassed({
-      chapter: def.number, title: def.title, reward: def.reward, perk: def.perk,
+      chapter: def.number, title: def.title, reward: pay ? pay.net : def.reward, rows: pay?.rows, perk: def.perk,
       next: next ? `Next: ${this.mission(next).title}. Follow the ★ on your map.` : this.data.ending,
     });
     sandbox.economy.left = sandbox.economy.zones.find((z) => Math.hypot(z.x - this.body.x, z.z - this.body.z) < z.r + 1.4) ?? null;
@@ -542,7 +564,8 @@ export class MissionEngine {
     const { cast, sandbox } = this;
     for (const [id, o] of cast.allies) {
       if (o.seat) cast.stepOut(o);
-      Object.assign(sandbox.crew.members[id], { x: o.x, y: o.y, z: o.z, yaw: o.yaw });
+      const member = sandbox.crew.members[id]; // Hired helpers are not part of the crew.
+      if (member) Object.assign(member, { x: o.x, y: o.y, z: o.z, yaw: o.yaw });
     }
   }
 
@@ -596,6 +619,10 @@ export class MissionEngine {
     run.time += dt;
     this.chase.step(dt, action.target);
     const s = run.stage;
+    if (s.maxStars && action.wanted.stars > s.maxStars) {
+      this.fail('Too Much Heat', `Keep it under ${s.maxStars + 1} stars.`);
+      return;
+    }
     const car = s.need && this.cars.get(s.need);
     if (car && (car.wrecked || car.physics.flooded)) {
       this.fail('Vehicle Destroyed', `${car.name} is gone.`);
@@ -614,8 +641,9 @@ export class MissionEngine {
     const id = this.nextId;
     const { action, player, sandbox, world } = this;
     const at = id && this.mission(id).start;
-    this.beacons.set('start', at || null);
-    if (!at || action.paused.size || action.ending || sandbox.crew.flight) return;
+    this.beacons.set('start', at || (this.heists.unlocked ? this.heists.marker : null));
+    this.heists.step();
+    if (!at || this.mission(id).heist || action.paused.size || action.ending || sandbox.crew.flight) return;
     const { body } = this;
     const d = Math.hypot(at.x - body.x, at.z - body.z);
     if (this.quiet && (this.quiet !== id || d > at.r + 2)) this.quiet = null;
@@ -631,7 +659,7 @@ export class MissionEngine {
 
   // Opening scenes that play only once are skipped the next time.
   firstStage(id) {
-    return this.mission(id).stages.findIndex((s) => s.type !== 'cutscene' || !this.campaign.seen.includes(s.scene));
+    return this.stagesOf(id).findIndex((s) => s.type !== 'cutscene' || !this.campaign.seen.includes(s.scene));
   }
 
   // In real time. Returns where to stream the world while the camera is away from the player, or null.
@@ -683,13 +711,13 @@ export class MissionEngine {
     return start.blurb;
   }
 
-  // For the phone: [{ id, number, title, state: 'done' | 'active' | 'next' | 'locked' }].
+  // For the phone: [{ id, chapter, number, title, state: 'done' | 'active' | 'next' | 'locked' }].
   log() {
     const next = this.nextId;
     return this.data.order.map((id) => {
-      const { number, title } = this.mission(id);
+      const { number, title, chapter } = this.mission(id);
       const state = this.run?.id === id ? 'active' : this.campaign.done.includes(id) ? 'done' : id === next ? 'next' : 'locked';
-      return { id, number, title, state };
+      return { id, chapter, number, title, state };
     });
   }
 }

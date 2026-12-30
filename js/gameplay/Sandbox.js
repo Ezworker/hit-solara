@@ -103,6 +103,10 @@ export class Sandbox {
         const where = this.story.running ? 'Finish this job first.' : this.story.routeToNext();
         this.phone.say(where ? `${where}${this.story.running ? '' : ' Follow the purple line.'}` : 'No more jobs for now.');
       },
+      onBoard: () => {
+        const why = this.story.heists.openBoard();
+        if (why) this.phone.say(why);
+      },
       log: () => this.story?.log() ?? [],
       stats: () => [
         ['Cash', `$${action.state.cash.toLocaleString('en-US')}`], ['Highest wanted level survived', '★'.repeat(this.stats.best) || 'None'],
@@ -139,6 +143,8 @@ export class Sandbox {
     this.action.radio.enabled = this.unlocks.has('policeRadio');
     if (!this.crew) return;
     this.showCharacter();
+    this.phone.showBoard(this.unlocks.has('heistBoard'));
+    this.economy.fullService = this.unlocks.has('hideout');
     this.phone.setLocked((id) => this.unlocks.reason(id === 'lou' ? 'louContact' : id));
   }
 
@@ -314,6 +320,8 @@ export class Sandbox {
         combat.owned.set(id, { mag: number(ammo?.mag, 0, 0, spec.mag ?? 0), reserve: number(ammo?.reserve, 0, 0, spec.max ?? 0) });
       }
       if (combat.owned.has(saved.weapon)) combat.current = saved.weapon;
+      const plans = saved.campaign?.plans;
+      if (plans && typeof plans === 'object') this.campaign.plans = plans; // Heists.planFor checks every value.
       for (const key of ['done', 'seen']) {
         const list = saved.campaign?.[key];
         if (Array.isArray(list)) this.campaign[key] = [...new Set(list.filter((id) => typeof id === 'string'))];

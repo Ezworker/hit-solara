@@ -4,8 +4,8 @@ import { portrait } from './portraits.js';
 
 export class BurnerPhone {
   // crew: [{ id, name, role }]. price: Big Lou's delivery fee.
-  // events: { onCrew(id), onLou(), onSave(), onCustomize(), onGps(), stats() => [[label, value]],
-  // log() => [{ number, title, state }] }
+  // events: { onCrew(id), onLou(), onSave(), onCustomize(), onGps(), onBoard(), stats() => [[label, value]],
+  // log() => [{ chapter, number, title, state }] }
   constructor(root, crew, price, events) {
     Object.assign(this, { root, crew, events });
     const contact = (id, name, note) => `<button type="button" data-contact="${id}">${portrait(id)}<span>${name}<small>${note}</small></span><i>›</i></button>`;
@@ -19,6 +19,7 @@ export class BurnerPhone {
         <h3>Mission log</h3>
         <ol class="log"></ol>
         <button type="button" class="tool" data-tool="gps">${ICONS.log}<span>Set GPS to Next Mission</span></button>
+        <button type="button" class="tool" data-tool="board" hidden>${ICONS.layout}<span>Heist Planning Board</span></button>
         <dl></dl>
         <button type="button" class="tool" data-tool="save">${ICONS.save}<span>Quick Save</span></button>
         <button type="button" class="tool" data-tool="hud">${ICONS.layout}<span>Customize HUD</span></button>
@@ -37,6 +38,7 @@ export class BurnerPhone {
       else if (tool === 'save') events.onSave();
       else if (tool === 'hud') events.onCustomize();
       else if (tool === 'gps') events.onGps();
+      else if (tool === 'board') events.onBoard();
     });
   }
 
@@ -69,6 +71,15 @@ export class BurnerPhone {
     }
   }
 
+  // Lou's row pulses while a mission waits for the call.
+  setCalling(on) {
+    this.root.querySelector('[data-contact=lou]').classList.toggle('calling', on);
+  }
+
+  showBoard(on) {
+    this.root.querySelector('[data-tool=board]').hidden = !on;
+  }
+
   say(text) {
     this.reply.textContent = text;
     this.reply.hidden = false;
@@ -79,14 +90,20 @@ export class BurnerPhone {
     if (!this.open) return;
     const now = new Date();
     const notes = { done: 'Passed', active: 'In progress', next: 'Go to ★', locked: 'Locked' };
-    this.log.replaceChildren(...this.events.log().map(({ number, title, state }) => {
+    let heading = null;
+    this.log.replaceChildren(...this.events.log().flatMap(({ chapter, number, title, state }) => {
       const item = document.createElement('li');
       item.className = state;
       item.textContent = state === 'locked' ? number : `${number}: ${title}`;
       const note = document.createElement('small');
       note.textContent = notes[state];
       item.append(note);
-      return item;
+      if (chapter === heading) return [item];
+      heading = chapter;
+      const top = document.createElement('li');
+      top.className = 'chapter';
+      top.textContent = chapter;
+      return [top, item];
     }));
     this.clock.textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')}`;
     this.stats.replaceChildren(...this.events.stats().flatMap(([label, value]) => {

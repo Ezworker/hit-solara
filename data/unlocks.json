@@ -3,16 +3,18 @@
   "items": {
     "mathew": { "kind": "characters", "name": "Mathew" },
     "ellie": { "kind": "characters", "name": "Ellie", "how": "complete Out the Gate" },
-    "ray": { "kind": "characters", "name": "Ray", "how": "Chapter 2" },
+    "ray": { "kind": "characters", "name": "Ray", "how": "complete Bad Timing" },
     "driftwood_motel": { "kind": "safehouses", "name": "Driftwood Motel", "how": "complete Last Call" },
     "riverbend_barn": { "kind": "safehouses", "name": "Riverbend Barn", "how": "complete No Way Home" },
-    "pier9_houseboat": { "kind": "safehouses", "name": "Pier 9 Houseboat", "how": "Chapter 2" },
-    "bayview_safehouse": { "kind": "safehouses", "name": "Bayview Safehouse", "how": "Chapter 2" },
+    "pier9_houseboat": { "kind": "safehouses", "name": "Pier 9 Houseboat", "how": "complete Bad Timing" },
+    "bayview_safehouse": { "kind": "safehouses", "name": "Bayview Safehouse", "how": "Chapter 3" },
     "gunShops": { "kind": "features", "name": "Gun shops", "how": "start Last Few Bucks" },
     "storeRobberies": { "kind": "features", "name": "Store stick-ups", "how": "complete Last Few Bucks" },
     "modGarages": { "kind": "features", "name": "Garages", "how": "start Old Habits" },
     "louContact": { "kind": "features", "name": "Big Lou", "how": "start Old Habits" },
-    "policeRadio": { "kind": "features", "name": "Police radio", "how": "start Old Habits" }
+    "policeRadio": { "kind": "features", "name": "Police radio", "how": "start Old Habits" },
+    "hideout": { "kind": "features", "name": "Hideout services", "how": "complete Laying Low" },
+    "heistBoard": { "kind": "features", "name": "The planning board", "how": "complete Casing the Strip" }
   },
   "zones": { "guns": "gunShops", "garage": "modGarages", "store": "storeRobberies" }
 }

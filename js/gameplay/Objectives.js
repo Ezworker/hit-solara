@@ -1,6 +1,7 @@
 // The building blocks of every mission. Each type has begin(e, s), step(e, s, dt) => true when done, and
 // skip(e, s), which leaves the world as if the player had done it (false: the objective ends by itself).
 // e: MissionEngine. s: the stage from data/missions.json.
+import { chime } from '../core/Sfx.js';
 import { EVENTS } from './MissionEvents.js';
 
 // Counts who is left in a stage's groups and sends the next wave when the last one is nearly gone.
@@ -30,7 +31,213 @@ const waves = {
   },
 };
 
+// Where a followed vehicle goes: along a named road from one place to another.
+function roadPath(roads, { road, from, to }) {
+  const { samples, count } = roads.roads.find((r) => r.name === road);
+  const near = ([x, z]) => samples.reduce((best, s, i) => (Math.hypot(s.x - x, s.z - z) < Math.hypot(samples[best].x - x, samples[best].z - z) ? i : best), 0) % count;
+  const [a, b] = [near(from), near(to)];
+  const ahead = (b - a + count) % count;
+  const dir = ahead <= count - ahead ? 1 : -1;
+  const path = [];
+  for (let i = a; ; i = (i + dir + count) % count) {
+    path.push({ x: samples[i].x, z: samples[i].z });
+    if (i === b) return path;
+  }
+}
+
+function steerAlong(car, path, at, speed) {
+  const { physics: p, driver } = car;
+  let i = at;
+  while (i < path.length - 1 && Math.hypot(path[i].x - p.x, path[i].z - p.z) < 11) i++;
+  const error = Math.atan2(Math.sin(Math.atan2(path[i].x - p.x, path[i].z - p.z) - p.yaw), Math.cos(Math.atan2(path[i].x - p.x, path[i].z - p.z) - p.yaw));
+  Object.assign(driver.controls, {
+    steer: Math.max(-1, Math.min(1, error * 1.8)), throttle: p.speed < speed ? 1 : 0, brake: p.speed > speed + 2 ? 1 : 0, handbrake: false,
+  });
+  return i;
+}
+
 export const OBJECTIVES = {
+  // { car, road, from, to, speed, reach }. Stay close to a moving vehicle until it gets where it is going.
+  tail_vehicle: {
+    begin(e, s) {
+      const car = e.cars.get(s.car);
+      car.driver = { gang: false, onRails: false, speed: 0, controls: { throttle: 0, brake: 0, steer: 0, handbrake: false } };
+      e.convoy = { car, path: roadPath(e.world.roads, s), at: 1, lost: 0 };
+    },
+    step(e, s, dt) {
+      const c = e.convoy;
+      const { car, path } = c;
+      const { physics: p } = car;
+      const d = Math.hypot(p.x - e.body.x, p.z - e.body.z);
+      const end = path[path.length - 1];
+      const left = Math.hypot(end.x - p.x, end.z - p.z);
+      e.goal({ x: p.x, z: p.z, r: 3 });
+      if (left < 12 || c.at >= path.length - 1) Object.assign(car.driver.controls, { throttle: 0, brake: p.speed > 0.5 ? 1 : 0, steer: 0, handbrake: true });
+      else c.at = steerAlong(car, path, c.at, s.speed);
+      for (const v of [...e.city.traffic.cars]) { // Nothing holds it up.
+        const dx = v.physics.x - p.x;
+        const dz = v.physics.z - p.z;
+        if (Math.hypot(dx, dz) < 24 && dx * p.box.s + dz * p.box.c > 0) e.city.traffic.recycle(v);
+      }
+      c.lost = d > s.reach ? c.lost + dt : 0;
+      e.setText(c.lost > 0 ? `Catch up with the ${car.name.toLowerCase()} (${Math.max(0, Math.ceil(8 - c.lost))}s)` : s.text);
+      if (c.lost > 8) {
+        e.fail('Lost Target', `The ${car.name.toLowerCase()} got away.`);
+        return false;
+      }
+      if (Math.abs(p.speed) > 1 || left > 30 || d > 45) return false;
+      this.end(e);
+      return true;
+    },
+    end(e) {
+      e.convoy.car.driver = null;
+      e.convoy = null;
+    },
+    skip(e, s) {
+      const { car, path } = e.convoy;
+      const [a, b] = path.slice(-3);
+      car.physics.place(b.x, b.z, Math.atan2(b.x - a.x, b.z - a.z));
+      if (s.in && e.player.vehicle !== e.cars.get(s.in)) e.board(s.in);
+      const back = path[Math.max(0, path.length - 8)];
+      e.jump(back.x, back.z);
+      this.end(e);
+    },
+  },
+
+  // { items: [{ x, z, y, model, vault }], hold, verb, window, vaultAt, exit: { x, z, r },
+  // exitText, alarm: { say, stars } }. Hold still next to each thing to take it. With a window, the alarm goes off when
+  // it runs out, or at the first gunshot. A bad hacker's glitch costs time. With an exit, the player may leave early and lose the rest.
+  collect: {
+    begin(e, s) {
+      e.run.items = s.items.map((item) => {
+        const model = item.model && e.assets.getModel(item.model);
+        if (model) {
+          model.position.set(item.x, e.world.getGroundHeightAt(item.x, item.z) + (item.y ?? 0), item.z);
+          model.rotation.y = item.yaw ?? 0;
+          e.scene.add(model);
+          e.loot.push(model);
+        }
+        return { ...item, model, taken: false };
+      });
+      Object.assign(e.run, { held: 0, left: s.window ?? null, tripped: false, glitched: false });
+      e.run.loot = { got: 0, of: s.items.length, clean: Boolean(s.window) };
+    },
+    step(e, s, dt) {
+      const { run, player, action } = e;
+      this.clock(e, s, dt);
+      const open = run.items.filter((q) => !q.taken && (!q.vault || e.heists.vaultOpen));
+      const away = (q) => Math.hypot(q.x - e.body.x, q.z - e.body.z);
+      const next = open.reduce((a, b) => (a && away(a) <= away(b) ? a : b), null);
+      const all = run.items.every((q) => q.taken);
+      const waiting = !next && !all;
+      const vault = waiting && run.items.find((q) => !q.taken); // Points at the shut vault, never at the way out.
+      e.goal(next || vault ? { x: (next ?? vault).x, z: (next ?? vault).z, r: 1.1 } : null);
+      const within = next && !player.vehicle && player.stun <= 0 && away(next) < 1.9;
+      run.held = within ? run.held + dt : 0;
+      if (within && run.held >= s.hold) this.take(e, s, next);
+      const count = `${run.loot.got}/${run.loot.of}`;
+      if (within) e.hud.setProgress(`${s.verb} ${count}`, Math.min(1, run.held / s.hold));
+      else if (run.left !== null && !run.tripped) e.hud.setProgress(`ALARM WINDOW ${Math.ceil(run.left)}s`, run.left / s.window);
+      else if (waiting && s.vaultAt) e.hud.setProgress(`VAULT OPENS IN ${Math.max(0, Math.ceil(s.vaultAt - run.time))}s`, Math.min(1, run.time / s.vaultAt));
+      else e.hud.setProgress(null, 0);
+      e.setText(waiting ? s.waitText : run.tripped ? s.alarmText : `${s.text} (${count})`);
+      const leaving = s.exit && run.loot.got > 0 && Math.hypot(s.exit.x - e.body.x, s.exit.z - e.body.z) < s.exit.r;
+      if (!all && !leaving) return false;
+      if (!all && s.exit && action.ending) return false;
+      this.end(e);
+      return true;
+    },
+    clock(e, s, dt) {
+      const { run, action } = e;
+      if (s.vaultAt && !e.heists.vaultOpen && run.time > s.vaultAt) {
+        e.heists.setVault(true);
+        action.voice.cue(s.vaultSay);
+      }
+      if (run.left === null || run.tripped) return;
+      const glitch = e.heists.hired(run.id)?.glitch;
+      run.left = Math.max(0, run.left - dt);
+      if (glitch && !run.glitched && run.time > glitch.at) {
+        run.glitched = true;
+        action.voice.cue(glitch.say);
+        run.left = Math.random() < glitch.odds ? 0 : Math.max(0, run.left - glitch.cost);
+        e.ui.toast('Bypass glitch!');
+      }
+      if (run.left > 0 && action.combat.recent <= 0) return;
+      run.tripped = true;
+      run.loot.clean = false;
+      action.wanted.setHeatOverride({ min: s.alarm.stars, max: s.alarm.stars, frozen: true });
+      action.wanted.setStars(s.alarm.stars, e.body.x, e.body.z);
+      action.voice.cue(s.alarm.say);
+      e.ui.toast('ALARM!');
+    },
+    take(e, s, item) {
+      item.taken = true;
+      e.run.held = 0;
+      e.run.loot.got++;
+      if (item.model) item.model.visible = false;
+      e.city.particles.emit('spark', s.window ? 3 : 14, item.x, e.body.y + 1.2, item.z);
+      chime();
+    },
+    end(e) {
+      e.hud.setProgress(null, 0);
+      e.goal(null);
+    },
+    skip(e, s) {
+      for (const q of e.run.items) if (!q.taken) this.take(e, s, q);
+      this.end(e);
+    },
+  },
+
+  // { targets: [{ x, y, z, size: [w, h, d], name, color, say }], reach }. Look at each one in Focus Mode. Drawing a weapon
+  // gives the crew away.
+  scan_targets: {
+    begin(e, s) {
+      e.run.scans = s.targets.map((t) => {
+        const mark = e.action.focus.outline(t.size, t.color);
+        mark.position.set(t.x, t.y, t.z);
+        e.loot.push(mark);
+        return { ...t, mark, share: 0 };
+      });
+    },
+    step(e, s, dt) {
+      const { run, action, body, camera } = e;
+      const { focus, combat, state } = action;
+      if (combat.recent > 0 || combat.ads) {
+        e.fail('Cover Blown', 'Keep your weapons down while you scout.');
+        return false;
+      }
+      const left = run.scans.filter((t) => t.share < 1);
+      if (!left.length) {
+        e.hud.setProgress(null, 0);
+        return true;
+      }
+      const away = (t) => Math.hypot(t.x - body.x, t.z - body.z);
+      const next = left.reduce((a, b) => (away(a) <= away(b) ? a : b));
+      e.goal({ x: next.x, z: next.z, r: 1.4 });
+      state.focus = Math.max(state.focus, 14); // Never runs dry on this job.
+      for (const t of run.scans) t.mark.visible = focus.active && t.share < 1;
+      const turn = Math.atan2(next.x - camera.position.x, next.z - camera.position.z) - e.rig.yaw;
+      const facing = Math.cos(turn) > 0.86;
+      const near = away(next) < s.reach;
+      if (focus.active && near && facing) {
+        next.share += dt / (focus.timeScale * s.time);
+        if (next.share >= 1) {
+          chime();
+          action.voice.cue(next.say);
+          e.ui.toast(`Photo taken: ${next.name}`);
+        }
+      }
+      e.hud.setProgress(near ? `SCANNING ${next.name.toUpperCase()}` : null, Math.min(1, next.share));
+      const done = `${run.scans.length - left.length}/${run.scans.length}`;
+      e.setText(!near ? `${s.text}: ${next.name} (${done})` : focus.active ? `Look at the ${next.name.toLowerCase()} (${done})` : `Use Focus Mode on the ${next.name.toLowerCase()} (${done})`);
+      return false;
+    },
+    skip(e) {
+      for (const t of e.run.scans) t.mark.visible = false;
+      e.hud.setProgress(null, 0);
+    },
+  },
+
   // { x, z, r, in: vehicle that must be driven there, foot, stop: top speed on arrival, clear: chasers to lose first }
   go_to: {
     begin(e, s) {
@@ -115,13 +322,15 @@ export const OBJECTIVES = {
     begin(e) {
       e.goal(null);
       e.run.called = false;
+      e.hud.setCalling(true); // The phone button pulses until the call is made.
     },
     step(e) {
       if (!e.run.called) return false;
       e.sandbox.phone.close();
+      e.hud.setCalling(false);
       return true;
     },
-    skip() {},
+    skip(e) { e.hud.setCalling(false); },
   },
 
   // { zone }. Done when the player has looked around and left again.
@@ -140,15 +349,20 @@ export const OBJECTIVES = {
     skip(e) { e.sandbox.economy.close(); },
   },
 
-  // { groups, waves: [[group], ...], overlap, police: officers to take down }
+  // { groups, waves: [[group], ...], overlap, police: officers to take down, boss: figure whose health to show }
   kill_enemies: {
     begin(e, s) { waves.begin(e, s); },
     step(e, s) {
       const left = waves.left(e, s);
       e.setText(left ? `${s.text} (${left} left)` : s.text);
+      const boss = s.boss && e.cast.enemies.find((o) => o.figure === s.boss && !o.dead);
+      e.hud.setProgress(boss ? s.boss.toUpperCase() : null, boss ? Math.max(0, boss.health / boss.full) : 0);
       return left === 0 && e.run.next >= (s.waves?.length ?? 0);
     },
-    skip: waves.skip,
+    skip(e, s) {
+      e.hud.setProgress(null, 0);
+      waves.skip(e, s);
+    },
   },
 
   // kill_enemies, plus { ally, leash }. Fails when the ally goes down or is left behind.
@@ -187,7 +401,7 @@ export const OBJECTIVES = {
     begin(e) { e.goal(null); },
     step(e, s) {
       const { wanted } = e.action;
-      wanted.override.sight = Math.max(0.12, 1 - e.run.time / 60);
+      wanted.override.sight = Math.max(0.03, 1 - e.run.time / 55);
       if (wanted.state === 'search') e.setText(`${s.searchText ?? 'Stay out of sight'} (${Math.max(0, Math.ceil(wanted.timer))}s)`);
       else e.setText(s.text);
       return !wanted.stars && e.run.time > 0.5;

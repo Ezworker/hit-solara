@@ -15,6 +15,7 @@ export class EconomySystem {
     this.left = null; // A zone just closed. It stays quiet until the player walks out.
     this.time = 0;
     this.closed = () => null; // (zone) => why the story keeps it shut, or null.
+    this.fullService = false; // The Riverbend hideout is set up.
     this.gate = null; // Missions: (zone) => true for the shops that stay open.
     this.favor = false; // Missions: Big Lou works for free and asks no questions.
     this.onRespray = null;
@@ -198,8 +199,9 @@ export class EconomySystem {
   // --- Safehouse -------------------------------------------------------------
 
   safehouseRows() {
-    const { wanted } = this.action;
-    return [
+    const { wanted, combat } = this.action;
+    const hideout = this.open.id === 'riverbend_barn';
+    const rows = [
       { id: 'save', icon: 'save', label: 'Save Game', text: 'Keeps cash, weapons, cars and where everyone is.', verb: 'SAVE', apply: () => (this.actions.save() ? 'Game saved' : 'This browser is blocking saves') },
       {
         id: 'rest', icon: 'bed', label: 'Rest', verb: 'REST',
@@ -218,6 +220,17 @@ export class EconomySystem {
         },
       },
     ];
+    if (hideout && !this.fullService) return rows.slice(0, 1); // Just a dry floor until Laying Low.
+    if (hideout) {
+      rows.push({
+        id: 'stash', icon: 'ammo', label: 'Ammo Stash', text: 'Fills every weapon you own, for free.', verb: 'RELOAD',
+        apply: () => {
+          combat.refill();
+          return 'All weapons loaded';
+        },
+      });
+    }
+    return rows;
   }
 
   // Slow sweep in front of the bay. Returns true while it controls the camera.

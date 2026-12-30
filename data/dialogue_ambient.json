@@ -15,6 +15,7 @@
     {"id": "district_riverbend_1", "tag": "district_riverbend", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect heading into Riverbend. Roads are narrow out there."},
     {"id": "vehicle_muscle_car_1", "tag": "vehicle_muscle_car", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect vehicle is a yellow muscle car, black stripes."},
     {"id": "vehicle_coupe_1", "tag": "vehicle_coupe", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect vehicle is a dark red coupe."},
+    {"id": "vehicle_armored_truck_1", "tag": "vehicle_armored_truck", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspects have the payroll truck. Repeat, they have the whole truck."},
     {"id": "vehicle_sedan_1", "tag": "vehicle_sedan", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is driving a sedan."},
     {"id": "vehicle_pickup_1", "tag": "vehicle_pickup", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect is driving a pickup truck."},
     {"id": "vehicle_police_1", "tag": "vehicle_police", "channel": "police_radio", "speaker": "Dispatch", "text": "Suspect has stolen a police vehicle. Repeat, a police vehicle."},

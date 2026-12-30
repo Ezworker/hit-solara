@@ -5,6 +5,29 @@ const FLIP = 2.3; // Seconds from the blowout to the roof.
 const smooth = (t) => t * t * (3 - 2 * t);
 
 export const EVENTS = {
+  // Gasoline goes up. s: { points: [[x, z], ...] }. One blast per point, then the place burns for a while.
+  torch(engine, s) {
+    const { city, world, rig } = engine;
+    let time = 0;
+    let lit = 0;
+    return {
+      step(dt) {
+        time += dt;
+        if (lit < s.points.length && time > lit * 0.7) {
+          const [x, z] = s.points[lit++];
+          city.blast(x, world.getGroundHeightAt(x, z), z, { radius: 7, push: 8, damage: 60, hurt: 160 }, false);
+          rig.addShake(0.6);
+        }
+        for (const [x, z] of s.points.slice(0, lit)) {
+          city.particles.emit('fire', 1, x + (Math.random() - 0.5) * 5, 0.4, z + (Math.random() - 0.5) * 5, 0, 1, 0, 2.2);
+          if (Math.random() < 0.3) city.particles.emit('smoke', 1, x, 3, z, 0, 2, 0, 1.6);
+        }
+        return time > s.points.length * 0.7 + 2.5;
+      },
+      finish() {},
+    };
+  },
+
   // A tyre blows and the car barrel-rolls to a stop on its roof. s: { car, to: [x, z] }.
   flip(engine, s) {
     const car = engine.cars.get(s.car);
@@ -67,12 +90,13 @@ export const EVENTS = {
 };
 
 // Two staggered lines of vehicles across a road, with people behind them.
-// def: { at: [x, z], yaw, half, lines: [{ side: 'police' | 'gang', type, paint, back }] }
+// def: { at: [x, z], yaw, half, lines: [{ side: 'police' | 'gang', type, paint, back, slots }] }.
+// slots: which of the three places across the road are filled. [-1, 1] leaves a gap in the middle.
 export function buildBarricade(engine, group, { at: [x, z], yaw, half, lines }) {
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
-  for (const { side, type, paint, back } of lines) {
-    for (const k of [-1, 0, 1]) {
+  for (const { side, type, paint, back, slots = [-1, 0, 1] } of lines) {
+    for (const k of slots) {
       const off = k * (half * 0.66);
       const px = x + fx * back + fz * off;
       const pz = z + fz * back - fx * off;

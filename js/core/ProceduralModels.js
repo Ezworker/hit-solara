@@ -380,6 +380,28 @@ const MODELS = {
     },
   }),
 
+  // The pro hacker: dark hoodie with the hood up, lit glasses, laptop backpack.
+  dex: (m) => hero(m, {
+    jacket: '#23262c', shirt: '#30353d', pants: '#2b3038', shoes: '#d8dbe0', skin: '#b98a68', hair: '#23262c', width: 0.94,
+    extra(w) {
+      w.box(0, 0.62, -0.02, 0.27, 0.34, 0.27, '#23262c', { taper: 0.9 });
+      w.box(0, 0.68, 0.112, 0.19, 0.2, 0.02, '#b98a68');
+      for (const x of [-0.05, 0.05]) w.box(x, 0.745, 0.128, 0.075, 0.05, 0.02, '#7fd3e8');
+      w.box(0, 0.14, -0.2, 0.32, 0.42, 0.15, '#3d4a56');
+      w.box(0, 0.2, -0.285, 0.2, 0.2, 0.03, '#7fd3e8');
+    },
+  }),
+
+  // The cheap hacker: baseball cap, green jacket, round glasses.
+  rookie: (m) => hero(m, {
+    jacket: '#4d7a5a', shirt: '#e6e2d8', pants: '#5a6b84', shoes: '#c9ccd0', skin: '#dbb08e', hair: '#7a4b2c', width: 0.92,
+    extra(w) {
+      w.box(0, 0.86, 0, 0.23, 0.09, 0.25, '#b8433a');
+      w.box(0, 0.86, 0.17, 0.18, 0.025, 0.11, '#b8433a');
+      for (const x of [-0.05, 0.05]) w.box(x, 0.742, 0.126, 0.07, 0.055, 0.01, '#1b1d20');
+    },
+  }),
+
   // A police officer for cutscenes. On the street, officers use the crowd's body.
   officer: (m) => hero(m, {
     jacket: '#2f4570', shirt: '#1c2333', pants: '#1c2333', shoes: '#111214', skin: '#c48f68', hair: '#2b241f', width: 1.06,
@@ -425,6 +447,38 @@ const MODELS = {
     w.box(0, 0, 0, 0.8, 0.3, 0.36, '#3d4a38', { taper: 0.9 });
     w.box(0, 0.29, 0, 0.6, 0.02, 0.06, '#1b1d20');
     for (const x of [-0.2, 0.2]) w.box(x, 0, 0, 0.05, 0.31, 0.38, '#1b1d20');
+  }),
+
+  corkboard: (m) => part(m, 'corkboard', (w) => {
+    w.box(0, 0, 0, 3, 1.7, 0.08, '#6b4a30');
+    w.box(0, 0.08, 0.03, 2.84, 1.54, 0.06, '#b58a5a');
+    w.box(-0.85, 0.35, 0.07, 0.9, 0.62, 0.02, '#2459a6');
+    for (const [x, y, c] of [[-1, 1.12, '#e9e4d8'], [-0.5, 1.16, '#d8c0a0'], [0.2, 1.05, '#e9e4d8'], [0.75, 1.1, '#ead9a0'], [0.2, 0.4, '#e9e4d8'], [0.9, 0.36, '#e2b0a8']]) w.box(x, y, 0.07, 0.36, 0.32, 0.02, c);
+    for (const [x, y] of [[-1, 1.4], [0.2, 1.34], [0.75, 1.39], [0.2, 0.69]]) w.box(x, y, 0.09, 0.05, 0.05, 0.03, '#d7281f');
+  }),
+
+  // Hinge at the origin, 2.4 m wide along +X.
+  vault_door: (m) => part(m, 'vault_door', (w) => {
+    w.box(1.2, 0, 0, 2.4, 2.9, 0.34, '#7d868e');
+    w.box(1.2, 0.35, 0.18, 1.8, 2.2, 0.06, '#5b636b');
+    w.box(1.2, 1.35, 0.24, 1.0, 0.14, 0.1, '#d8b04a');
+    w.box(1.2, 0.92, 0.24, 0.14, 1.0, 0.1, '#d8b04a');
+    w.box(1.2, 0.35, -0.18, 1.8, 2.2, 0.06, '#5b636b');
+  }),
+
+  watch_tray: (m) => part(m, 'watch_tray', (w) => {
+    w.box(0, 0, 0, 0.8, 0.07, 0.44, '#1d2230');
+    for (const x of [-0.24, 0, 0.24]) for (const z of [-0.1, 0.1]) w.box(x, 0.07, z, 0.13, 0.06, 0.13, '#f0c94a');
+  }),
+
+  gem_tray: (m) => part(m, 'gem_tray', (w) => {
+    w.box(0, 0, 0, 0.8, 0.1, 0.5, '#43203f');
+    for (const x of [-0.22, 0, 0.22]) w.box(x, 0.1, 0, 0.15, 0.12, 0.15, '#8fe6f2', { taper: 0.3 });
+  }),
+
+  gas_can: (m) => part(m, 'gas_can', (w) => {
+    w.box(0, 0, 0, 0.42, 0.5, 0.24, '#c62f25');
+    w.box(0.1, 0.5, 0, 0.1, 0.12, 0.1, '#e8c24a');
   }),
 
   briefcase: (m) => part(m, 'briefcase', (w) => {
@@ -535,6 +589,10 @@ const MODELS = {
   bearcat: (m, specs, { damaged }) => car(m, specs.bearcat, '#3a3d41', damaged, armoured({
     body: '#2a2d31', trim: '#1b1d20', length: 5.6, width: 2.3, base: 0.62, roof: 2.5, nose: 1.5, stripe: '#5b6168', bar: true,
   }), [1.42, 1.35]),
+
+  armored_truck: (m, specs, { damaged }) => car(m, specs.armored_truck, '#8f949a', damaged, armoured({
+    body: '#c9ccc4', trim: '#3c4147', length: 6.4, width: 2.3, base: 0.6, roof: 2.75, nose: 1.4, stripe: '#2f6b46', bar: false,
+  }), [1.6, 1.8]),
 
   fed_suv: (m, specs, { damaged }) => car(m, specs.fed_suv, '#6b7076', damaged, armoured({
     body: '#14161a', trim: '#0d0e10', length: 5, width: 2.02, base: 0.42, roof: 1.86, nose: 1.4, stripe: '#23262b', bar: false,

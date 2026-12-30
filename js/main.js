@@ -23,11 +23,12 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story, audio, crewData, economy, missions, unlocks] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'audio', 'crew', 'economy', 'missions', 'unlocks'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story1, story2, audio, crewData, economy, missions, unlocks, heists] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'dialogue_ch2', 'audio', 'crew', 'economy', 'missions', 'unlocks', 'heists'].map(loadJson));
 
 // Story lines name their speaker by id, so voice files can be generated per character.
-const lines = [...dialogue.lines, ...story.lines.map((line) => ({ ...line, who: line.speaker, speaker: story.speakers[line.speaker].name }))];
+const lines = [...dialogue.lines, ...[story1, story2].flatMap(({ lines: list, speakers }) => (
+  list.map((line) => ({ ...line, who: line.speaker, speaker: speakers[line.speaker].name }))))];
 
 const STEP = 1 / 60;
 const MAX_STEPS = 5;
@@ -81,15 +82,19 @@ const hud = new HUDController(document.getElementById('hud'), input, {
     'Reset / flip car': () => { hud.closeMenus(); resetCar(); },
     'Reset Save Data': () => sandbox.erase(),
   },
+  devJumps: Object.fromEntries(missions.order.slice(1).map((id, i) => [`M${i + 1}`, () => engine.jumpTo(id)])),
   devMissions: {
     'Play Intro + Prologue': () => engine.start('prologue'),
-    ...Object.fromEntries(missions.order.slice(1).map((id, i) => [`Mission ${i + 1}`, () => engine.jumpTo(id)])),
     'Skip Objective': () => engine.skip(),
     'Unlock All (Sandbox)': () => {
       sandbox.unlocks.grantAll();
       action.combat.unlockAll();
       sandbox.save();
       flash('Everyone and everything is unlocked');
+    },
+    'Open Heist Board (Heist 1)': () => {
+      const why = engine.heists.openBoard(true);
+      if (why) flash(why);
     },
   },
 });
@@ -226,7 +231,7 @@ sandbox = new Sandbox(
 arrive(player.yaw);
 engine = new MissionEngine(
   { scene, assets, world, colliders, city, player, vehicles, rig, camera, bubble, action, hud, input, minimap, sandbox },
-  missions,
+  { ...missions, heists },
   { enter: enterVehicle, leave: leaveVehicle, settle: arrive, arriveAt, flash });
 if (sandbox.fresh) engine.start(missions.order[0]);
 

@@ -16,9 +16,10 @@ export class WantedSystem {
     this.timer = 0;
   }
 
-  // For story missions. { min, max, frozen, noDecay, pursuit, cooldown, units, sight }: star limits, ignore new crimes,
+  // For story missions. { min, max, frozen, noDecay, pursuit, cooldown, units, sight, scale }: star limits, ignore new crimes,
   // never cool down, police always know where the player is, seconds of search before the heat is
-  // gone, most police cars at once, how far police see (1 = normal).
+  // gone, most police cars at once, how far police see (1 = normal),
+  // how much each crime counts.
   // Pass null to return to normal.
   setHeatOverride(config) {
     this.override = { ...config };
@@ -28,7 +29,7 @@ export class WantedSystem {
   // Someone reported a crime at (x, z).
   add(points, x, z) {
     if (this.override.frozen) return;
-    this.crimePoints += points;
+    this.crimePoints += points * (this.override.scale ?? 1);
     this.lastKnown.x = x;
     this.lastKnown.z = z;
     this.applyStars(this.config.thresholds.filter((t) => this.crimePoints >= t).length);
