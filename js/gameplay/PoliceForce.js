@@ -407,7 +407,7 @@ export class PoliceForce {
     const ty = t.y + 1.1 + miss() * 0.4;
     const tz = t.z + miss();
     this.tracers.add(x, y, z, tx, ty, tz);
-    this.city.particles.emit('muzzle', 2, x, y, z);
+    this.city.particles.emit('muzzle', 1, x, y, z);
     gunshot(sound, Math.hypot(x - this.view.x, z - this.view.z));
     if (!hit) return;
     if (t.vehicle) {

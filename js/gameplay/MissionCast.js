@@ -305,7 +305,7 @@ export class MissionCast {
   trace(from, x, y, z, spread, sound) {
     const miss = () => (Math.random() - 0.5) * 2 * spread;
     this.action.combat.tracers.add(from.x, from.y, from.z, x + miss(), y + miss() * 0.4, z + miss());
-    this.city.particles.emit('muzzle', 2, from.x, from.y, from.z);
+    this.city.particles.emit('muzzle', 1, from.x, from.y, from.z);
     gunshot(sound, this.city.distance(from.x, from.z));
   }
 

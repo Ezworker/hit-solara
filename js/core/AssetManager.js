@@ -5,28 +5,13 @@ import { mergeGeometry } from './mergeGeometry.js';
 import { buildProcedural, MODEL_NAMES } from './ProceduralModels.js';
 import { contactSpot, createMaterials, lampShapes } from './Surfaces.js';
 
-function facadeTexture() {
-  const tile = document.createElement('canvas');
-  tile.width = tile.height = 64;
-  const ctx = tile.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = '#75838f';
-  ctx.fillRect(12, 14, 40, 34);
-  const texture = new THREE.CanvasTexture(tile);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
-  return texture;
-}
-
 export class AssetManager {
   constructor(vehicleSpecs) {
     this.specs = vehicleSpecs;
     this.templates = new Map();
     this.merged = new Map();
     // Shared by every chunk and model, so never dispose these on unload.
-    this.materials = createMaterials(facadeTexture());
+    this.materials = createMaterials();
     // Baked in beside props: the light of a street lamp, and the dark spot where something stands.
     const lamp = lampShapes();
     this.lampLight = [{ geometry: lamp.shaft, material: this.materials.shaft }, { geometry: lamp.pool, material: this.materials.pool }];
@@ -52,11 +37,11 @@ export class AssetManager {
     }));
   }
 
-  // options: { paint, damaged }. A .glb ignores both.
+  // options: { paint, damaged, far }. A .glb ignores them.
   template(name, options) {
     if (this.templates.has(name)) return this.templates.get(name);
-    const key = options ? `${name}|${options.paint ?? ''}|${options.damaged ? 1 : 0}` : name;
-    if (!this.templates.has(key)) this.templates.set(key, buildProcedural(name, this.materials.model, this.specs, options));
+    const key = options ? `${name}|${options.paint ?? ''}|${options.damaged ? 1 : 0}${options.far ? 'f' : ''}` : name;
+    if (!this.templates.has(key)) this.templates.set(key, buildProcedural(name, this.materials, this.specs, options));
     return this.templates.get(key);
   }
 
@@ -67,7 +52,7 @@ export class AssetManager {
 
   // The whole model as one mesh, for distant views. Null when it uses several materials.
   getMergedModel(name, options) {
-    const root = this.template(name, options);
+    const root = this.template(name, { ...options, far: true });
     if (!this.merged.has(root)) {
       const parts = this.partsOf(root);
       const single = parts.every((p) => p.material === parts[0].material);
@@ -86,7 +71,7 @@ export class AssetManager {
     root.updateMatrixWorld(true);
     const parts = [];
     root.traverse((o) => {
-      if (o.isMesh) parts.push({ name: o.name, geometry: o.geometry, material: o.material, matrix: o.matrixWorld });
+      if (o.isMesh && o.visible) parts.push({ name: o.name, geometry: o.geometry, material: o.material, matrix: o.matrixWorld });
     });
     return parts;
   }

@@ -2,30 +2,30 @@
 // [x, baseY, z, width, height, depth, colour, flags]  (flags: s = solid, w = windows)
 const RECIPES = {
   motel: [
-    [0, 0, 0, 44, 3.6, 9, '#d8b98a', 'sw'], [0, 3.6, 0.8, 46, 0.4, 12, '#5f9c97', ''],
-    [-26, 0, -5, 8, 3.6, 19, '#d8b98a', 'sw'], [-26, 3.6, -5, 9.5, 0.4, 20.5, '#5f9c97', ''],
-    [24, 0, 7, 0.6, 10, 0.6, '#6b4a35', 's'], [24, 7.4, 7, 7, 1.8, 0.8, '#4f9c98', ''],
-    [24, 5.2, 7, 6, 1.8, 0.8, '#b8433a', ''], [24, 9.4, 7, 2.4, 1.6, 0.6, '#e0604a', ''],
+    [0, 0, 0, 44, 3.6, 9, '#dcc69c', 'sw'], [0, 3.6, 0.8, 46, 0.4, 12, '#2fa39d', ''],
+    [-26, 0, -5, 8, 3.6, 19, '#dcc69c', 'sw'], [-26, 3.6, -5, 9.5, 0.4, 20.5, '#2fa39d', ''],
+    [24, 0, 7, 0.6, 10, 0.6, '#6b4a35', 's'], [24, 7.4, 7, 7, 1.8, 0.8, '#2fa39d', ''],
+    [24, 5.2, 7, 6, 1.8, 0.8, '#b8433a', ''], [24, 9.4, 7, 2.4, 1.6, 0.6, '#c8632c', ''],
   ],
   // A drive-in workshop: three walls, a wide door, benches at the back.
   barn: [
-    [0, 0, -6.3, 18, 6, 0.4, '#8c9295', 's'], [-8.8, 0, 0, 0.4, 6, 13, '#8c9295', 's'], [8.8, 0, 0, 0.4, 6, 13, '#8c9295', 's'],
-    [-6.5, 0, 6.3, 5, 6, 0.4, '#8c9295', 's'], [6.5, 0, 6.3, 5, 6, 0.4, '#8c9295', 's'], [0, 4.6, 6.3, 8, 1.4, 0.4, '#8c9295', ''],
+    [0, 0, -6.3, 18, 6, 0.4, '#8f3224', 's'], [-8.8, 0, 0, 0.4, 6, 13, '#8f3224', 's'], [8.8, 0, 0, 0.4, 6, 13, '#8f3224', 's'],
+    [-6.5, 0, 6.3, 5, 6, 0.4, '#8f3224', 's'], [6.5, 0, 6.3, 5, 6, 0.4, '#8f3224', 's'], [0, 4.6, 6.3, 8, 1.4, 0.4, '#8f3224', ''],
     [-6, 0, -5.2, 4, 1, 1.4, '#5a4633', 's'], [6, 0, -5.2, 2, 1.8, 1.2, '#a5312a', 's'], [0, 6, 0, 19, 1.4, 11, '#767d80', ''], [0, 7.4, 0, 19, 1.4, 6.5, '#6a7174', ''],
     [0, 4.8, 6.7, 9, 1, 0.3, '#e3d6b2', ''],
     [12, 0, 1, 6, 3.4, 8, '#7a6a58', 's'],
   ],
   crane: [
-    [-7, 0, -5, 1.6, 26, 1.6, '#b5492c', 's'], [7, 0, -5, 1.6, 26, 1.6, '#b5492c', 's'],
-    [-7, 0, 5, 1.6, 26, 1.6, '#b5492c', 's'], [7, 0, 5, 1.6, 26, 1.6, '#b5492c', 's'],
-    [0, 14, -5, 14, 1.2, 1.2, '#9c3d24', ''], [0, 14, 5, 14, 1.2, 1.2, '#9c3d24', ''],
-    [0, 26, 0, 16, 2.4, 12, '#a34327', ''], [-3, 28, 16, 1.4, 1.8, 62, '#b5492c', ''], [3, 28, 16, 1.4, 1.8, 62, '#b5492c', ''],
-    [0, 28.4, -8, 9, 5, 9, '#8a3b2e', ''], [0, 29.8, 0, 1.4, 12, 1.4, '#b5492c', ''], [0, 24, 26, 5, 3, 4, '#d9d2c2', ''],
+    [-7, 0, -5, 1.6, 26, 1.6, '#e8651a', 's'], [7, 0, -5, 1.6, 26, 1.6, '#e8651a', 's'],
+    [-7, 0, 5, 1.6, 26, 1.6, '#e8651a', 's'], [7, 0, 5, 1.6, 26, 1.6, '#e8651a', 's'],
+    [0, 14, -5, 14, 1.2, 1.2, '#c9541a', ''], [0, 14, 5, 14, 1.2, 1.2, '#c9541a', ''],
+    [0, 26, 0, 16, 2.4, 12, '#d95c18', ''], [-3, 28, 16, 1.4, 1.8, 62, '#e8651a', ''], [3, 28, 16, 1.4, 1.8, 62, '#e8651a', ''],
+    [0, 28.4, -8, 9, 5, 9, '#3f4e58', ''], [0, 29.8, 0, 1.4, 12, 1.4, '#e8651a', ''], [0, 24, 26, 5, 3, 4, '#d9d2c2', ''],
   ],
   // Solara Federal Reserve. The north half holds a loading hall (bay door on the right as seen from inside) and the
   // vault. The vault door and one section of its rear wall are in data/heists.json.
   reserve: [
-    [0, 0, 7.5, 44, 1.2, 15, '#a9adb0', 's'], [0, 1.2, 6.25, 38, 17, 12.5, '#c3c6c6', 'sw'], [0, 5, -6.25, 38, 13.2, 12.5, '#c3c6c6', 'w'], [0, 18.2, 0, 41, 2, 28, '#959a9d', ''],
+    [0, 0, 7.5, 44, 1.2, 15, '#a9adb0', 's'], [0, 1.2, 6.25, 38, 17, 12.5, '#c3c6c6', 'sw'], [0, 5, -6.25, 38, 13.2, 12.5, '#c3c6c6', 'w'], [0, 18.2, 0, 41, 2, 28, '#959a9d', ''], [0, 17.75, 0, 41.4, 0.45, 28.4, '#d8b04a', ''], [0, 15.6, 14.6, 17, 1.3, 0.2, '#d8b04a', ''],
     [0, 20.2, 0, 20, 6, 14, '#b3b7b8', 'w'],
     ...[-17, -10.2, -3.4, 3.4, 10.2, 17].map((x) => [x, 1.2, 13.6, 1.8, 17, 1.8, '#dcdedd', '']),
     [-16.5, 0, -12.5, 5, 5, 0.4, '#b9bdbd', 's'], [-0.5, 0, -12.5, 19, 5, 0.4, '#b9bdbd', 's'], [16, 0, -12.5, 6, 5, 0.4, '#b9bdbd', 's'], [11, 3.2, -12.5, 4, 1.8, 0.4, '#b9bdbd', ''], [-12, 3.2, -12.5, 4, 1.8, 0.4, '#b9bdbd', ''],
@@ -69,7 +69,7 @@ const RECIPES = {
   ],
   // Coral Strip Watch Boutique: glass front, showroom, and a back hall between the vault and the security room.
   boutique: [
-    [-7.6, 0, 10, 10.8, 4, 0.3, '#9fc4d6', 's'], [7.6, 0, 10, 10.8, 4, 0.3, '#9fc4d6', 's'], [-12.8, 0, 0, 0.4, 4, 20, '#2b2f45', 's'], [12.8, 0, 0, 0.4, 4, 20, '#2b2f45', 's'],
+    [-7.6, 0, 10, 10.8, 4, 0.3, '#4d5464', 'sw'], [7.6, 0, 10, 10.8, 4, 0.3, '#4d5464', 'sw'], [-12.8, 0, 0, 0.4, 4, 20, '#2b2f45', 's'], [12.8, 0, 0, 0.4, 4, 20, '#2b2f45', 's'],
     [-2.5, 0, -10, 21, 4, 0.4, '#2b2f45', 's'], [12, 0, -10, 2, 4, 0.4, '#2b2f45', 's'], [-7.5, 0, -2.5, 11, 4, 0.3, '#e9e4d8', 's'], [7.5, 0, -2.5, 11, 4, 0.3, '#e9e4d8', 's'],
     [-3.4, 0, -8.5, 0.4, 4, 3, '#8f979e', 's'], [-3.4, 0, -3.55, 0.4, 4, 2.1, '#8f979e', 's'], [3, 0, -9.25, 0.3, 4, 1.5, '#e9e4d8', 's'], [3, 0, -4.25, 0.3, 4, 3.5, '#e9e4d8', 's'],
     [0, 4, 0, 27, 0.5, 21, '#23263a', ''], [0, 4.5, 9.4, 27, 1.5, 0.6, '#2b2f45', ''], [0, 4.5, 9.8, 27.4, 0.2, 0.4, '#ef5fb4', ''], [0, 5.9, 9.8, 27.4, 0.2, 0.4, '#35c9c6', ''], [0, 3.1, 10.2, 5, 0.2, 1.8, '#ef5fb4', ''],
@@ -130,16 +130,27 @@ const RECIPES = {
   ],
 };
 
+// [texture, window style, ground floor style] of the walls with windows, and which blocks Facades.js finishes off.
+const LOOKS = {
+  motel: ['siding', 'motel'], reserve: ['stone', 'deco'], houseboat: ['siding', 'cabin'], hospital: ['stucco', 'curtain', 'shop'], police_station: ['panel', 'curtain', 'deco'],
+  gun_shop: ['brick', 'shop'], boutique: ['panel', 'shop'], villa: ['stucco', 'deco'], apartment: ['brick', 'motel', 'shop'], hotel: ['stucco', 'deco', 'shop'],
+};
+const ROOFS = { motel: [1, 3], hospital: [1], police_station: [1], gun_shop: [1], apartment: [1], garage: [6], store: [5], boutique: [12] };
+const SIGNED = ['gun_shop', 'garage', 'store', 'boutique', 'motel']; // A parapet would hide the sign on these.
+
 // Rotates an offset by quarter turns. turn 0 faces south (+Z), 1 east, 2 north, 3 west.
 export function quarterTurn(dx, dz, turn = 0) {
   return [[dx, dz], [dz, -dx], [-dx, -dz], [-dz, dx]][turn];
 }
 
 export function landmarkBlocks({ type, x, z, turn = 0 }) {
-  return RECIPES[type].map(([dx, y, dz, w, h, d, color, flags]) => {
+  const [skin, windows, shop = windows] = LOOKS[type] ?? [];
+  return RECIPES[type].map(([dx, y, dz, w, h, d, color, flags], i) => {
     const [ox, oz] = quarterTurn(dx, dz, turn);
     return {
-      x: x + ox, y, z: z + oz, w: turn % 2 ? d : w, h, d: turn % 2 ? w : d, color, windows: flags.includes('w'), solid: flags.includes('s'),
+      x: x + ox, y, z: z + oz, w: turn % 2 ? d : w, h, d: turn % 2 ? w : d, color, solid: flags.includes('s'),
+      ...(flags.includes('w') ? { skin, windows, shop } : { windows: null }),
+      ...(ROOFS[type]?.includes(i) && { dress: { style: 'roofline', structure: color, edge: !SIGNED.includes(type) }, front: turn }),
     };
   });
 }

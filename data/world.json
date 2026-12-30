@@ -7,33 +7,33 @@
   "ceiling": 120,
   "districts": {
     "driftwood": {
-      "name": "Driftwood Key", "ground": "#cdb385", "surface": "sand", "teleport": [430, 215],
-      "walls": ["#d9c39a", "#c7a273", "#a9764e", "#8fb0a6", "#e2d3b1"], "trim": ["#8a5a3c", "#6b4a35"],
+      "name": "Driftwood Key", "ground": "#d0b684", "blend": [0.06, 0, 0.36], "walk": ["sidewalk", "#c9bda4"], "roof": "#a89c86", "surface": "sand", "teleport": [430, 215],
+      "base": ["#e3d3ad", "#dccba6", "#d3c6ac"], "structure": ["#c4a47c", "#b8946a", "#a98a6b"], "accent": ["#2fa39d", "#c8632c"],
       "polygon": [[180,264],[218,161],[313,75],[456,60],[532,95],[575,60],[592,110],[575,218],[560,322],[495,420],[365,455],[275,425],[228,340]]
     },
     "coral": {
-      "name": "Coral Strip", "ground": "#d3cabb", "surface": "asphalt", "teleport": [262, -160],
-      "walls": ["#f1e7d6", "#f4d9d6", "#d8ece8", "#e9dcc3", "#f7f2ea"], "trim": ["#ef5fb4", "#35c9c6"],
+      "name": "Coral Strip", "ground": "#d3cabb", "blend": [0, 1, 0], "walk": ["tile", "#dccbb0"], "roof": "#b3aca0", "surface": "asphalt", "teleport": [262, -160],
+      "base": ["#f5ebd9", "#faf5ec", "#f0e4d0"], "structure": ["#ddc8a4", "#d0b68f", "#e2d2b6"], "accent": ["#ef5fb4", "#35c9c6"],
       "polygon": [[128,-333],[180,-385],[290,-385],[365,-365],[405,-240],[470,-105],[540,-30],[500,35],[390,55],[275,20],[205,-60],[185,-195],[130,-265]]
     },
     "bayview": {
-      "name": "Bayview Core", "ground": "#8f979e", "surface": "asphalt", "teleport": [-30, -25],
-      "walls": ["#7f95ab", "#9aa8b5", "#66798c", "#b9bec2", "#55677a"], "trim": ["#3f4b57", "#c6ccd1"],
+      "name": "Bayview Core", "ground": "#8b939a", "blend": [0, 1, 0], "walk": ["sidewalk", "#a5abb0"], "roof": "#6f757b", "surface": "asphalt", "teleport": [-30, -25],
+      "base": ["#7489a0", "#8396a8", "#5f748a", "#6b7f94"], "structure": ["#43484e", "#4d5359", "#5a6067"], "accent": ["#d8b04a", "#d9a92f"],
       "polygon": [[-225,-110],[-205,-205],[-120,-250],[0,-265],[95,-235],[140,-150],[155,-12],[135,80],[57,104],[-28,98],[-110,65],[-205,-20]]
     },
     "port": {
-      "name": "Port Solara", "ground": "#a0968b", "surface": "asphalt", "teleport": [-200, 157],
-      "walls": ["#8c8f8e", "#a65a3c", "#7d6a5c", "#6f8288"], "trim": ["#b5492c", "#4d5558"],
-      "containers": ["#b5472c", "#2f6690", "#3d7a5a", "#d08a35", "#8a3b2e", "#c9c4b8"],
+      "name": "Port Solara", "ground": "#989188", "blend": [0, 0.82, 0.18], "walk": ["sidewalk", "#a7a199"], "roof": "#7b7872", "surface": "asphalt", "teleport": [-200, 157],
+      "base": ["#a19c93", "#94918a", "#aaa396"], "structure": ["#3f4e58", "#5b4a40", "#6e4a38"], "accent": ["#e8651a"],
+      "containers": ["#c8402f", "#2463a6", "#e6ab2c", "#2f8a5a", "#e8651a", "#d8d4c8"],
       "polygon": [[-425,215],[-372,170],[-378,75],[-290,15],[-165,50],[-150,75],[-95,125],[60,250],[95,310],[80,380],[-115,515],[-150,475],[-60,395],[-180,370],[-300,330],[-390,275]]
     },
     "riverbend": {
-      "name": "Riverbend", "ground": "#71854a", "surface": "dirt", "teleport": [-350, -221],
-      "walls": ["#8b7355", "#7a6a58", "#94907f"], "trim": ["#5a4633", "#77797a"],
+      "name": "Riverbend", "ground": "#4d6b36", "blend": [1, 0, 0], "walk": ["sidewalk", "#a39a86"], "roof": "#5d5348", "surface": "dirt", "teleport": [-350, -221],
+      "base": ["#7d6040", "#8b6c49", "#6e5238"], "structure": ["#5a4633", "#4d4234"], "accent": ["#8f2f22"],
       "polygon": [[-560,-552],[-430,-575],[-300,-565],[-240,-500],[-215,-420],[-205,-360],[-225,-290],[-265,-240],[-285,-175],[-305,-75],[-375,-50],[-400,-10],[-440,55],[-510,110],[-575,125],[-592,40],[-565,-60],[-596,-190],[-572,-310],[-598,-440]]
     }
   },
-  "mainland": { "ground": "#6f8250", "polygon": [[60,-780],[360,-780],[340,-630],[70,-620]] },
+  "mainland": { "ground": "#526f3a", "blend": [1, 0, 0], "polygon": [[60,-780],[360,-780],[340,-630],[70,-620]] },
   "river": { "halfWidth": 14, "line": [[-620,-470],[-540,-420],[-480,-370],[-450,-290],[-445,-200],[-410,-150],[-340,-150],[-230,-130]] },
   "beaches": [
     { "width": 30, "line": [[365,-365],[405,-240],[470,-105],[540,-30]] },

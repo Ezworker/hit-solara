@@ -111,11 +111,13 @@ export class Helicopter {
     cone.visible = U.uShafts.value > 0; // The beam is haze, the lit patch is not.
     pool.material.opacity = 0.05 + 0.09 * U.uNight.value;
     const ground = this.world.getGroundHeightAt(this.spotX, this.spotZ);
-    const dx = this.spotX - model.position.x;
-    const dy = ground - model.position.y;
-    const dz = this.spotZ - model.position.z;
+    model.updateMatrixWorld();
+    lamp.set(0, 0.2, 2.24).applyMatrix4(model.matrixWorld); // The searchlight under the nose.
+    const dx = this.spotX - lamp.x;
+    const dy = ground - lamp.y;
+    const dz = this.spotZ - lamp.z;
     const length = Math.hypot(dx, dy, dz);
-    cone.position.copy(model.position);
+    cone.position.copy(lamp);
     cone.scale.set(4, length, 4);
     cone.quaternion.setFromUnitVectors(DOWN, dir.set(dx / length, dy / length, dz / length));
     pool.position.set(this.spotX, ground + 0.14, this.spotZ);
@@ -124,3 +126,4 @@ export class Helicopter {
 }
 const DOWN = new THREE.Vector3(0, -1, 0);
 const dir = new THREE.Vector3();
+const lamp = new THREE.Vector3();

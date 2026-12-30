@@ -9,7 +9,7 @@ const [
   { WorldMap }, { ChunkBuilder }, { BoundarySystem }, { LightingSystem },
   { VehicleManager }, { PlayerController }, { CameraRig }, { HUDController },
   { City }, { unlockAudio, getState }, { ActionLayer }, { Minimap },
-  { Sandbox }, { MissionEngine }, { RenderPipeline }, { createWater, WaterMirror }, { GroundEffects }, { setReflections },
+  { Sandbox }, { MissionEngine }, { RenderPipeline }, { createWater, WaterMirror }, { GroundEffects }, { setReflections, setDetail },
 ] = await Promise.all([
   import('./core/AssetManager.js'), import('./core/BubbleLoader.js'), import('./core/Collision.js'), import('./core/InputManager.js'),
   import('./world/WorldMap.js'), import('./world/ChunkBuilder.js'), import('./world/BoundarySystem.js'), import('./core/LightingSystem.js'),
@@ -23,8 +23,8 @@ async function loadJson(name) {
   if (!response.ok) throw new Error(`Could not load data/${name}.json (${response.status})`);
   return response.json();
 }
-const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story1, story2, story3, audio, crewData, economy, missions, unlocks, heists, atmosphere] = await Promise.all(
-  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'dialogue_ch2', 'dialogue_ch3', 'audio', 'crew', 'economy', 'missions', 'unlocks', 'heists', 'atmosphere'].map(loadJson));
+const [worldData, vehicleSpecs, models, propSpecs, population, graphics, weapons, wantedData, playerData, dialogue, story1, story2, story3, audio, crewData, economy, missions, unlocks, heists, atmosphere, effects] = await Promise.all(
+  ['world', 'vehicles', 'models', 'props', 'population', 'graphics', 'weapons', 'wanted', 'player', 'dialogue_ambient', 'dialogue_ch1', 'dialogue_ch2', 'dialogue_ch3', 'audio', 'crew', 'economy', 'missions', 'unlocks', 'heists', 'atmosphere', 'particles'].map(loadJson));
 
 // Story lines name their speaker by id, so voice files can be generated per character.
 const lines = [...dialogue.lines, ...[story1, story2, story3].flatMap(({ lines: list, speakers }) => (
@@ -58,7 +58,7 @@ const vehicles = new VehicleManager(scene, assets, world, bubble, colliders, veh
 const player = new PlayerController(scene, assets, world, colliders, vehicles);
 const rig = new CameraRig(camera, world, colliders);
 const input = new InputManager(canvas);
-const city = new City({ scene, assets, world, bubble, colliders, vehicles, population });
+const city = new City({ scene, assets, world, bubble, colliders, vehicles, population, effects });
 const ground = new GroundEffects({ scene, assets, world, vehicles, player, city });
 let action = null; // Created below, once the HUD exists.
 let sandbox = null;
@@ -124,6 +124,7 @@ function setQuality(level) {
   bubble.setFar(level.far);
   environment.setQuality(level);
   setReflections(assets.materials, level.fullEnv);
+  setDetail(assets.materials, level);
   city.setQuality(level);
   if (action) action.police.cap = level.police;
   pipeline.setQuality(level);
@@ -273,7 +274,11 @@ function step(jump) {
   boundaryWarning = boundary.apply(body(), STEP);
   const physics = player.vehicle?.physics;
   if (!physics) return;
-  if (physics.impact > 3) rig.addShake(physics.impact / 28);
+  if (physics.impact > 3) {
+    const k = physics.impact / 28;
+    rig.addShake(k);
+    rig.jolt(physics.impactX * k, k * 0.2, physics.impactZ * k);
+  }
   physics.impact = 0;
   if (physics.flooded) {
     leaveVehicle();
@@ -361,7 +366,7 @@ renderer.setAnimationLoop((now) => {
   const middle = away ?? b;
   bubble.update(middle.x, middle.z, away ? 7 : 1);
   vehicles.stream(player.vehicle);
-  vehicles.render(alpha, camera, now / 1000);
+  vehicles.render(alpha, camera, now / 1000, dt * action.timeScale);
   player.render(alpha, dt * action.timeScale);
 
   for (const k of ['x', 'y', 'z']) target[k] = b.prev[k] + (b[k] - b.prev[k]) * alpha;

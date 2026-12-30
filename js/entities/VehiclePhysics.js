@@ -37,6 +37,9 @@ export class VehiclePhysics {
     this.tuneTop = 1;
     this.flat = false; // Tyres popped by a spike strip.
     this.agility = 1; // Raised in Focus Mode, so steering stays quick while time is slow.
+    this.throttle = 0; // What the driver last asked for, and the change of speed it made. For effects only.
+    this.handbrake = false;
+    this.surge = 0;
     this.onBreak = null; // Called with (collider, this) when a breakable prop snaps.
     this.place(x, z, yaw);
   }
@@ -75,6 +78,8 @@ export class VehiclePhysics {
   step(dt, input, colliders) {
     this.savePrevious();
     const controls = input && !this.dead ? input : IDLE;
+    this.throttle = controls.throttle;
+    this.handbrake = Boolean(controls.handbrake && input);
     this.updateWater(dt);
     this.updateSuspension(dt);
     this.updateDrive(dt, controls);
@@ -189,7 +194,8 @@ export class VehiclePhysics {
       side = approach(side, 0, Math.max(grip, Math.abs(side) * grip * 0.12) * dt);
       this.drifting = Math.abs(side) > 3;
 
-      this.pitchRate -= clamp((forward - before) / dt, -22, 14) * 0.3 * dt;
+      this.surge = (forward - before) / dt;
+      this.pitchRate -= clamp(this.surge, -22, 14) * 0.3 * dt;
       this.rollRate += clamp(forward * this.yawRate, -16, 16) * 0.75 * dt;
       this.vx = fx * forward + fz * side;
       this.vz = fz * forward - fx * side;
@@ -244,7 +250,7 @@ export class VehiclePhysics {
     if (-into > h.speed) Object.assign(h, { speed: -into, front: b < -0.5, rear: b > 0.5, x: this.x + rx, z: this.z + rz });
     this.vx -= -nz * along * (1 - slow);
     this.vz -= nx * along * (1 - slow);
-    this.impact = Math.max(this.impact, -into);
+    if (-into > this.impact) Object.assign(this, { impact: -into, impactX: -nx, impactZ: -nz }); // Points at what was hit.
     this.asleep = false;
     return j;
   }
@@ -252,6 +258,9 @@ export class VehiclePhysics {
   // Cheap movement for traffic that follows its lane: no springs, no wall checks.
   glide(dt, speed, yawRate) {
     this.savePrevious();
+    this.surge = (speed - this.speed) / dt;
+    this.throttle = 0;
+    this.handbrake = false;
     this.yaw += yawRate * dt;
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);

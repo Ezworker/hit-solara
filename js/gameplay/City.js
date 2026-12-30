@@ -1,24 +1,30 @@
 // The living city: owns traffic, pedestrians, damage, breakables and effects, and passes
 // events between them. main.js only talks to this class.
 import { boom, honk, shout, thud } from '../core/Sfx.js';
+import { ParticleSystem } from '../core/ParticleSystem.js';
 import { DebrisPool } from '../entities/DebrisPool.js';
-import { Particles } from '../entities/Particles.js';
 import { PedestrianPool } from '../entities/PedestrianPool.js';
 import { TrafficPool } from '../entities/TrafficPool.js';
+import { Ambience } from '../world/Ambience.js';
 import { RoadGraph } from '../world/RoadGraph.js';
+import { Trails } from '../world/Trails.js';
 import { DamageSystem } from './DamageSystem.js';
+import { WheelEffects } from './WheelEffects.js';
 
 export class City {
-  constructor({ scene, assets, world, bubble, colliders, vehicles, population }) {
+  constructor({ scene, assets, world, bubble, colliders, vehicles, population, effects }) {
     Object.assign(this, { world, vehicles, population });
-    // Set by ActionLayer: crime(type, x, z), blast(x, z, blast, vehicle).
-    this.events = { crime() {}, blast() {} };
+    // Set by ActionLayer: crime(type, x, z), blast(x, z, blast, vehicle), smash(physics, prop).
+    this.events = { crime() {}, blast() {}, smash() {} };
     this.graph = new RoadGraph(world);
     const { graph } = this;
-    this.particles = new Particles(scene);
+    this.particles = new ParticleSystem(scene, effects, (x, z, y) => Math.max(world.getGroundHeightAt(x, z, y), world.waterLevel));
+    this.trails = new Trails(scene);
+    this.wheels = new WheelEffects({ world, vehicles, particles: this.particles, trails: this.trails });
+    this.ambience = new Ambience({ world, particles: this.particles, data: effects });
     this.debris = new DebrisPool(scene, assets, world);
     this.geysers = [];
-    this.wake = 0;
+    this.plumes = []; // Smoke that keeps rising where something blew up.
     this.view = { x: 0, z: 0, dirX: 0, dirZ: 1 };
     this.pedestrians = new PedestrianPool({ scene, assets, world, graph, bubble, colliders, vehicles, config: population.pedestrians });
     this.traffic = new TrafficPool({
@@ -37,7 +43,8 @@ export class City {
     vehicles.onBreak = (box, physics) => this.breakProp(box, physics);
   }
 
-  setQuality({ traffic, pedestrians }) {
+  setQuality({ traffic, pedestrians, particles }) {
+    this.particles.setBudget(particles);
     this.traffic.cap = traffic;
     this.pedestrians.cap = pedestrians;
   }
@@ -54,7 +61,9 @@ export class City {
     for (const car of [...this.traffic.cars]) this.traffic.recycle(car);
     this.pedestrians.clear();
     this.debris.clear();
-    this.geysers.length = 0;
+    this.geysers.length = this.plumes.length = 0;
+    this.particles.clear();
+    this.trails.clear();
     this.traffic.prime(this.view);
     this.pedestrians.prime(this.view);
   }
@@ -89,7 +98,9 @@ export class City {
 
   // Any explosion. blast: { radius, push, damage (vehicles), hurt (people) }.
   blast(x, y, z, blast, byPlayer, source = null) {
-    this.damage.blastEffect(x, y, z, blast.radius / 11 + 0.35);
+    const size = blast.radius / 11 + 0.35;
+    this.damage.blastEffect(x, y, z, size);
+    this.plumes.push({ x, y: y + 1, z, left: 3.4, size, due: 0 });
     boom(this.distance(x, z));
     this.damage.pushVehicles(x, z, blast, source, byPlayer);
     this.pedestrians.blast(x, z, blast);
@@ -121,8 +132,10 @@ export class City {
     prop.hide();
     const { vx, vz } = physics;
     this.debris.spawn(prop.type, prop.x, prop.y + 0.15, prop.z, prop.yaw, vx * 0.75, 2.5 + Math.hypot(vx, vz) * 0.13, vz * 0.75, prop.scale);
+    this.events.smash(physics, prop);
     if (prop.splinters) this.particles.emit('splinter', 12, prop.x, prop.y + 0.7, prop.z, vx * 0.4, 0, vz * 0.4);
-    else this.particles.emit('spark', 5, prop.x, prop.y + 0.4, prop.z, vx * 0.3, 0, vz * 0.3);
+    else this.particles.emit('spark', 8, prop.x, prop.y + 0.4, prop.z, vx * 0.3, 0, vz * 0.3);
+    this.particles.emit('dust', 3, prop.x, prop.y + 0.2, prop.z, vx * 0.15, 0, vz * 0.15, 1.4);
     if (prop.geyser) this.geysers.push({ x: prop.x, y: prop.y, z: prop.z, left: prop.geyser, due: 0 });
   }
 
@@ -151,36 +164,42 @@ export class City {
     for (let i = this.geysers.length - 1; i >= 0; i--) {
       const g = this.geysers[i];
       g.left -= dt;
-      g.due += dt * 60;
+      g.due += dt * 130;
       const n = Math.floor(g.due);
       g.due -= n;
-      this.particles.emit('geyser', n, g.x, g.y + 0.2, g.z);
+      this.gush(g, n);
       if (g.left <= 0) this.geysers.splice(i, 1);
     }
-    for (const v of this.vehicles.vehicles) if (v.isBoat && v.active) this.boatWake(v.physics, dt);
+    for (let i = this.plumes.length - 1; i >= 0; i--) {
+      const p = this.plumes[i];
+      p.left -= dt;
+      for (p.due += dt * 9; p.due >= 1; p.due--) {
+        this.particles.emit('plume', 1, p.x, p.y, p.z, 0, 0, 0, p.size * (0.4 + p.left * 0.16));
+        if (Math.random() < 0.5) this.particles.emit('ember', 1, p.x, p.y, p.z, 0, -2, 0, 0.8);
+      }
+      if (p.left <= 0) this.plumes.splice(i, 1);
+    }
+    this.wheels.step(dt, this.view);
   }
 
-  // Rooster tail from the outboards, plus spray off both sides of the bow.
-  boatWake(p, dt) {
-    const speed = Math.abs(p.speed);
-    if (speed < 3) return;
-    this.wake += dt * Math.min(70, speed * 3);
-    const n = Math.floor(this.wake);
-    this.wake -= n;
-    const { waterLevel } = this.world;
-    const { box, spec } = p;
-    const sx = p.x - box.s * spec.halfLength;
-    const sz = p.z - box.c * spec.halfLength;
-    this.particles.emit('wake', n, sx, waterLevel + 0.1, sz, -p.vx * 0.12, speed * 0.13, -p.vz * 0.12);
-    if (Math.random() > speed / 40) return;
-    for (const side of [1, -1]) {
-      this.particles.emit('wake', 1, p.x + box.s * 1.6 + box.c * side, waterLevel, p.z + box.c * 1.6 - box.s * side,
-        box.c * side * 2 + p.vx * 0.3, 0, -box.s * side * 2 + p.vz * 0.3, 0.6);
+  // A burst hydrant: a column of water, thin arcs falling all around it, and splashes where they land.
+  gush({ x, y, z }, n) {
+    const { particles } = this;
+    for (let k = 0; k < n; k++) {
+      const roll = Math.random();
+      const a = Math.random() * Math.PI * 2;
+      const [s, c] = [Math.sin(a), Math.cos(a)];
+      if (roll < 0.42) particles.emit('geyser', 1, x, y + 0.2, z);
+      else if (roll < 0.84) particles.emit('arc', 1, x, y + 0.3, z, s * 2.7, 0, c * 2.7);
+      else if (roll < 0.95) particles.emit('splash', 1, x + s * (2.2 + Math.random()), y + 0.1, z + c * (2.2 + Math.random()));
+      else particles.emit('mist', 1, x, y + 2 + Math.random() * 2, z);
     }
   }
 
   render(alpha, dt, camera, pixelHeight) {
     this.pedestrians.render(alpha, dt);
+    this.ambience.update(dt, camera, Math.atan2(this.view.dirX, this.view.dirZ));
+    this.trails.render();
     this.particles.update(dt, camera, pixelHeight);
   }
 }

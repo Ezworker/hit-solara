@@ -34,9 +34,9 @@ function rippleTexture() {
 // Terrain heights from the seabed (0) to the land (1).
 function depthTexture({ heights, data }) {
   const n = Math.sqrt(heights.length);
-  const bytes = Uint8Array.from(heights, (h) => Math.max(0, Math.min(255, (1 - h / data.seabed) * 255)));
-  const texture = new THREE.DataTexture(bytes, n, n, THREE.RedFormat);
-  texture.unpackAlignment = 1;
+  const steps = Uint16Array.from(heights, (h) => THREE.DataUtils.toHalfFloat(Math.max(0, 1 - h / data.seabed))); // Fine enough for flat beaches.
+  const texture = new THREE.DataTexture(steps, n, n, THREE.RedFormat, THREE.HalfFloatType);
+  texture.unpackAlignment = 2;
   texture.magFilter = texture.minFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
@@ -44,6 +44,7 @@ function depthTexture({ heights, data }) {
 
 export function createWater(world) {
   const { waterLevel, seabed } = world.data;
+  U.uWaterLevel.value = waterLevel;
   const uniforms = {
     ...skyUniforms(), uShallow: U.uShallow, uDeep: U.uDeep, uSunColor: U.uSunColor, uLightDir: U.uLightDir, uNight: U.uNight, uTime: U.uTime, uUnlit: U.uUnlit,
     uHaze: U.uHaze, uFar: U.uFar, uRipples: { value: rippleTexture() }, uHeights: { value: depthTexture(world) },
@@ -97,12 +98,24 @@ export function createWater(world) {
         float spark = pow(max(dot(n, h), 0.0), 420.0) * 2.2 + pow(max(dot(n, h), 0.0), 60.0) * 0.16;
         c += uSunColor * spark * (1.0 - 0.55 * uNight);
 
-        float lap = depth + 0.16 * sin(uTime * 0.9 + (p.x + p.y) * 0.16) + 0.14 * (s.x - s.y);
-        float foam = smoothstep(0.62, 0.05, lap) * (0.5 + 0.5 * smoothstep(-0.5, 0.7, s.y + s.x * 0.6));
-        c = mix(c, vec3(0.94, 0.98, 1.0) * uUnlit, foam * 0.75);
+        // The waterline breathes in step with the wet sand (see LAND in Surfaces.js). Two torn lines of foam run
+        // in with it, and the water thins out to nothing, so the edge of the terrain mesh never shows.
+        float wander = 0.09 * (s.x - s.y);
+        float lap = depth + 0.1 * sin(uTime * 0.9 + (p.x + p.y) * 0.16) + wander;
+        vec2 lace = slope(p * 0.31 + s * 0.05) + slope(p.yx * 0.13 - uTime * 0.01);
+        float torn = smoothstep(-0.35, 0.5, lace.x + lace.y * 0.5);
+        float behind = 0.34 + 0.16 * sin(uTime * 0.55 + (p.x - p.y) * 0.09);
+        float foam = smoothstep(0.0, 0.03, lap) * (1.0 - smoothstep(0.05, 0.2, lap)) * (0.35 + 0.65 * torn);
+        foam += (1.0 - smoothstep(0.0, 0.15, abs(lap - behind))) * torn * torn * 0.7;
+        foam += (1.0 - smoothstep(0.1, 1.1, lap)) * torn * 0.16;
+        foam = min(foam, 1.0);
+        c = mix(c, vec3(0.94, 0.98, 1.0) * uUnlit, foam * 0.85);
 
         c = mix(c, skyBase(vec3(v.x, 0.0, v.z)), max(hazeAmount(o, uHaze, 100000.0), smoothstep(uFar * 0.9, 640.0, d)));
-        gl_FragColor = vec4(c, max(foam * 0.8, mix(0.45, 1.0, smoothstep(0.0, 2.6, depth))));
+        // Clear when you look straight down into the shallows, closed when the view passes through a lot of water.
+        float through = depth / max(-v.y, 0.1);
+        float cover = mix(0.18, 1.0, smoothstep(0.0, 3.2, through));
+        gl_FragColor = vec4(c, smoothstep(0.0, 0.12, min(lap, depth)) * max(foam * 0.9, cover));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,

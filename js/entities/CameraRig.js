@@ -1,5 +1,6 @@
 // Third-person follow camera, shared by on-foot and driving.
 import { segmentVsBox } from '../core/Collision.js';
+import { Spring } from '../core/Spring.js';
 
 const FOOT = { distance: 4.6, height: 1.55, pitch: 0.2 };
 const DRIVE = { distance: 7.6, height: 1.5, pitch: 0.2 };
@@ -11,6 +12,11 @@ const CROWDED = { from: 2.2, to: 0.9, side: 0.5, lift: 0.12 }; // How the view s
 const MIN_ARM = 2.1; // The camera backs this far into a solid building if it must.
 const SOLID = 1.6; // Half-thickness that counts as a solid building rather than a thin wall.
 const GAP = 0.35; // Space kept between the camera and whatever blocks it.
+const FOLLOW = { foot: 14, drive: 7.5, aim: 24 }; // How tightly the camera holds on, by situation.
+const TRAIL = 0.6; // Farthest the camera drifts off when the target speeds up, brakes or gets hit, in metres.
+const CUT = 45; // A change of speed no crash causes, in m/s: the target moved to another place, such as into a car.
+const FAST = 31.3; // 70 mph. The view widens gently below this, and clearly above it.
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1; // Less shake for players who ask their device for it.
 const nearby = [];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -27,6 +33,11 @@ export class CameraRig {
     this.idle = 0;
     this.shake = 0;
     this.punch = 0;
+    this.time = 0;
+    this.trail = [new Spring(FOLLOW.foot, 0.9), new Spring(FOLLOW.foot, 1), new Spring(FOLLOW.foot, 0.9)]; // x, y, z
+    this.jolts = [new Spring(36, 0.3), new Spring(36, 0.3), new Spring(36, 0.3)];
+    this.roll = new Spring(30, 0.3);
+    this.seen = null; // Where the target was, and how fast it moved.
     this.side = 0;
     this.squeeze = 0; // 0 in the open, 1 with a wall at the player's back.
     this.lean = 1; // Which shoulder to look over when squeezed.
@@ -38,16 +49,68 @@ export class CameraRig {
     this.shake = Math.min(1, Math.max(this.shake, amount));
   }
 
-  // Recoil and hits: a quick upward nudge and a flick of zoom.
+  // A knock in one direction, in world space. The camera is thrown that way by about half the length and swings back.
+  jolt(x, y, z) {
+    [x, y, z].forEach((d, i) => this.jolts[i].kick(clamp(d, -0.7, 0.7) * this.jolts[i].speed * CALM));
+  }
+
+  // An explosion at distance d: felt from its direction, weaker farther away.
+  blast(x, z, target) {
+    const d = Math.hypot(target.x - x, target.z - z);
+    const near = Math.max(0, 1 - d / 60);
+    this.addShake(near * 1.1);
+    this.jolt(((target.x - x) / (d || 1)) * near * 0.6, near * 0.4, ((target.z - z) / (d || 1)) * near * 0.6);
+  }
+
+  // Recoil and hits: a quick upward nudge, a shove straight back and a flick of zoom. A 9mm barely shows (0.05), a
+  // shotgun (0.18) or sniper rifle (0.25) punches.
   kick(amount) {
     this.pitch = Math.max(-0.35, this.pitch - amount * 0.18);
     this.punch = Math.min(1, this.punch + amount * 3);
+    const back = amount * (amount > 0.1 ? 1.5 : 0.8);
+    this.jolt(-Math.sin(this.yaw) * back, back * 0.35, -Math.cos(this.yaw) * back);
+    this.roll.kick((Math.random() < 0.5 ? -1 : 1) * amount * 3 * CALM);
+    if (amount > 0.1) this.addShake(amount * 1.3);
   }
 
   snap(yaw) {
     this.yaw = yaw;
     this.pitch = FOOT.pitch;
     this.reach = 1;
+    this.settle();
+  }
+
+  // Forgets all motion, after a cut or a teleport.
+  settle() {
+    this.seen = null;
+    for (const s of [...this.trail, ...this.jolts, this.roll]) s.reset();
+  }
+
+  // The camera has some weight: when the target suddenly changes speed it lags behind, then catches up. At a steady
+  // speed it does not lag at all, however fast.
+  follow(dt, target, tightness) {
+    if (dt <= 0) return;
+    const { seen, trail } = this;
+    const keys = ['x', 'y', 'z'];
+    if (!seen || keys.some((k) => Math.abs(target[k] - seen[k]) > 5)) {
+      this.settle();
+      this.seen = { x: target.x, y: target.y, z: target.z, v: null };
+      return;
+    }
+    const v = keys.map((k) => (target[k] - seen[k]) / dt);
+    if (seen.v && v.some((s, i) => Math.abs(s - seen.v[i]) > CUT)) seen.v = null;
+    keys.forEach((k, i) => {
+      const spring = trail[i];
+      spring.speed = tightness;
+      if (seen.v) spring.kick(-(v[i] - seen.v[i]) * (i === 1 ? 0.6 : 1));
+      spring.update(0, dt);
+      if (Math.abs(spring.x) > TRAIL) {
+        spring.x = clamp(spring.x, -TRAIL, TRAIL);
+        spring.v *= 0.5;
+      }
+      seen[k] = target[k];
+    });
+    seen.v = v.some((s) => Math.abs(s) > 90) ? null : v;
   }
 
   // aim: null, or { zoom } (field of view while aiming, 0 for the default).
@@ -72,6 +135,7 @@ export class CameraRig {
       this.pitch += (mode.pitch - this.pitch) * (1 - Math.exp(-2 * dt));
     }
 
+    this.follow(dt, target, aim ? FOLLOW.aim : drive ? FOLLOW.drive : FOLLOW.foot);
     if (!drive) this.updateSqueeze(dt, target);
     else this.squeeze = 0;
     const side = this.side + this.squeeze * CROWDED.side * this.lean * (aim ? 0.2 : 1);
@@ -79,9 +143,10 @@ export class CameraRig {
     const dx = -Math.sin(this.yaw) * cp * this.distance;
     const dy = Math.sin(this.pitch) * this.distance;
     const dz = -Math.cos(this.yaw) * cp * this.distance;
-    const ox = target.x - Math.cos(this.yaw) * side;
-    const oy = target.y + this.height + this.squeeze * CROWDED.lift;
-    const oz = target.z + Math.sin(this.yaw) * side;
+    const [tx, ty, tz] = this.trail;
+    const ox = target.x + tx.x - Math.cos(this.yaw) * side;
+    const oy = target.y + ty.x + this.height + this.squeeze * CROWDED.lift;
+    const oz = target.z + tz.x + Math.sin(this.yaw) * side;
 
     const clear = Math.max(0.12, this.springArm(ox, oy, oz, dx, dy, dz));
     // Snap in when blocked, ease back out.
@@ -93,12 +158,18 @@ export class CameraRig {
     const floor = Math.max(this.world.getGroundHeightAt(x, z, target.y + (drive?.boat ? 0.4 : 1.5)), this.world.waterLevel) + 0.35;
     const y = Math.max(oy + dy * this.reach, floor);
 
-    this.shake *= Math.exp(-6 * dt);
-    const jolt = () => (Math.random() - 0.5) * this.shake * 0.7;
-    this.camera.position.set(x + jolt(), y + jolt(), z + jolt());
-    this.camera.lookAt(ox, oy, oz);
+    // Shaking is a few layered waves, not random jumps, so it reads as weight. Small shakes stay very small.
+    this.time += dt;
+    this.shake *= Math.exp(-5.5 * dt);
+    const amp = this.shake * (0.3 + this.shake * 0.7) * CALM;
+    const wave = (seed) => Math.sin(this.time * 47 + seed) * 0.6 + Math.sin(this.time * 83 + seed * 2.7) * 0.4;
+    const [jx, jy, jz] = this.jolts.map((s) => s.update(0, dt));
+    this.camera.position.set(x + jx + wave(0) * amp * 0.24, y + jy + wave(2) * amp * 0.24, z + jz + wave(4) * amp * 0.24);
+    this.camera.lookAt(ox + jx * 0.6, oy + jy * 0.6, oz + jz * 0.6);
+    this.camera.rotateZ(this.roll.update(0, dt) * 0.12 + wave(6) * amp * 0.035);
     this.punch *= Math.exp(-14 * dt);
-    const rest = aim ? aim.zoom || 44 : this.baseFov + Math.min(14, speed * 0.28);
+    const over = clamp((speed - FAST) / 18, 0, 1);
+    const rest = aim ? aim.zoom || 44 : this.baseFov + Math.min(6, speed * 0.17) + over * over * (3 - 2 * over) * 11;
     this.fov += (rest - this.fov) * (aim ? 1 - Math.exp(-11 * dt) : ease);
     const fov = this.fov - this.punch * 2.5;
     if (Math.abs(fov - this.camera.fov) > 0.02) {

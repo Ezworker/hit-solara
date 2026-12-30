@@ -213,7 +213,7 @@ export class GroundEffects {
   light(v, x, y, z, yaw, pitch, night, dt, camera) {
     const manned = v === this.player.vehicle || (v.driver && !v.driver.empty);
     if (!manned || v.wrecked || v.physics.dead) return;
-    const brake = this.braking(v, dt);
+    const brake = v.view.braking = this.braking(v, dt);
     const on = Math.max(0, Math.min(1, (night - 0.15) * 3));
     if (on <= 0 && brake < 0.05) return;
     const { head, tail } = this.lampsOf(v.view.type, v.view.paint);
@@ -226,7 +226,7 @@ export class GroundEffects {
       if (facing > 0) this.lamps.add(x + lx * c + lz * s, y + ly - lz * Math.sin(pitch), z - lx * s + lz * c, color, power * facing, width);
     };
     if (on > 0) for (const spot of v.tier > 1 ? head.slice(0, 1) : head) put(spot, HEAD, 1.1 * on, 0.9);
-    const red = 0.7 * on + brake * 2.4;
+    const red = 0.7 * on + brake * 1.5;
     for (const spot of tail) put(spot, TAIL, red, 0.7 + brake * 0.6);
     if (on > 0 && head.length) {
       const reach = v.physics.spec.halfLength + 8;

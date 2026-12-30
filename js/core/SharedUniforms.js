@@ -11,7 +11,7 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(0, 1, 0) }, // Where the sun is, even when it has set.
   uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
   uLightDir: { value: new THREE.Vector3(0, 1, 0) }, // Sun by day, moon by night.
-  uNight: number(0), uUnlit: number(1), uTime: number(0),
+  uNight: number(0), uUnlit: number(1), uTime: number(0), uWaterLevel: number(0),
   uHaze: number(0.001), uFar: number(340), // Same as scene.fog.near and .far. See the fog chunks below.
   uShafts: number(1), // 0 when Fog & Haze is off.
 };

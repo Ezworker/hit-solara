@@ -13,6 +13,7 @@ const LIMBS = [
   // part, side, joint height, joint x
   ['arm', 1, 1.38, 0.25], ['arm', -1, 1.38, -0.25], ['thigh', 1, HIP, 0.09], ['thigh', -1, HIP, -0.09],
 ];
+const KITS = { gang: 'enforcer', cop: 'street_cop', swat: 'street_swat', fed: 'street_fed' }; // role -> model
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
@@ -50,15 +51,25 @@ export class PedestrianPool {
       scene.add(mesh);
       this.meshes[part.name] = mesh;
     }
-    // Same limbs as everyone else, with their own vest and cap.
-    for (const part of assets.getInstanceParts('enforcer')) {
+    // Same limbs as everyone else, with their own torso and head.
+    for (const kit of new Set(Object.values(KITS))) {
+      for (const part of assets.getInstanceParts(kit)) {
+        const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
+        mesh.frustumCulled = false;
+        mesh.castShadow = part.name === 'torso';
+        mesh.receiveShadow = true;
+        mesh.count = 0;
+        scene.add(mesh);
+        this.meshes[`${kit}_${part.name}`] = mesh;
+      }
+    }
+    for (const part of assets.getInstanceParts('headwear')) {
       const mesh = new THREE.InstancedMesh(part.geometry, part.material, MAX);
       mesh.frustumCulled = false;
-      mesh.castShadow = part.name === 'torso';
-      mesh.receiveShadow = true;
       mesh.count = 0;
+      mesh.setColorAt(0, tint);
       scene.add(mesh);
-      this.meshes[`enforcer_${part.name}`] = mesh;
+      this.meshes[part.name] = mesh;
     }
     for (const gun of ['pistol', 'rifle', 'shotgun']) {
       const [part] = assets.getInstanceParts(`weapon_${gun}`);
@@ -90,11 +101,18 @@ export class PedestrianPool {
     const [dull, sharp] = this.config.alertness;
     const person = {
       alert: dull + Math.random() * (sharp - dull), // Seconds of warning this person makes use of.
-      x, y, z, yaw, vx: 0, vy: 0, vz: 0, pitch: 0, spin: 0, state: 'walk', timer: 0, phase: Math.random() * 6,
+      x, y, z, yaw, vx: 0, vy: 0, vz: 0, pitch: 0, lean: 0, spin: 0, state: 'walk', timer: 0, phase: Math.random() * 6,
       pace: slow + Math.random() * (fast - slow), speed: 0, path: null, i: 0, dir: 1, drift: (Math.random() - 0.5) * 0.8,
       role: 'civ', health: this.config.health, dead: false, gone: false, brain: null, gun: null, aim: false, angry: false, call: null,
       colors: Object.fromEntries(Object.entries(colors).map(([k, v]) => [k, new THREE.Color(v)])), ...extra,
     };
+    if (person.role === 'civ' && !extra.outfit) { // Hats and long hair, so no two strollers look the same.
+      const [wear, chance] = pick(this.config.headwear);
+      if (Math.random() < chance) {
+        person.wear = wear;
+        person.colors[wear] = new THREE.Color(pick(wear === 'long' ? this.config.hair : wear === 'cap' ? outfit.shirts : this.config.hats));
+      }
+    }
     if (person.figure) {
       person.model = new Figure(this.scene, this.assets, person.figure);
       this.figures.push(person);
@@ -320,7 +338,10 @@ export class PedestrianPool {
   }
 
   advance(o, heading, speed, turn, dt) {
-    o.yaw += angleTo(o.yaw, heading) * Math.min(1, turn * dt);
+    const swing = angleTo(o.yaw, heading) * Math.min(1, turn * dt);
+    o.yaw += swing;
+    const lean = Math.max(-0.2, Math.min(0.2, (-swing / dt) * o.speed * 0.009)); // Into the turn.
+    o.lean += (lean - o.lean) * Math.min(1, 8 * dt);
     o.speed += (speed - o.speed) * Math.min(1, 6 * dt);
     o.x += Math.sin(o.yaw) * o.speed * dt;
     o.z += Math.cos(o.yaw) * o.speed * dt;
@@ -437,8 +458,10 @@ export class PedestrianPool {
       if (person) meshes[part].setColorAt(i, person.colors[part]);
     };
     const body = (part, m, o) => {
-      if (o.role === 'gang' && !o.plain && meshes[`enforcer_${part}`]) place(`enforcer_${part}`, m, null);
+      const dressed = !o.plain && KITS[o.role] && `${KITS[o.role]}_${part}`;
+      if (dressed && meshes[dressed]) place(dressed, m, null);
       else place(part, m, o);
+      if (part === 'head' && o.wear) place(o.wear, m, o);
       if (mark) marks.add(part, m, mark);
     };
     const attach = (x, y, z, angle, parent) => {
@@ -467,7 +490,7 @@ export class PedestrianPool {
       const swing = down ? (o.landed ? 0.25 : Math.sin(o.phase)) : Math.sin(o.phase) * Math.min(0.95, 0.12 + o.speed * 0.2);
       // Tumbles turn about the waist, and lie at body thickness above the road.
       const tilt = Math.min(1, Math.abs(Math.sin(o.pitch)));
-      euler.set(o.pitch, o.yaw, 0);
+      euler.set(o.pitch, o.yaw, down ? 0 : o.lean);
       quat.setFromEuler(euler);
       const waist = down ? HIP * (1 - tilt) + 0.16 * tilt : HIP;
       position.set(o.px + (o.x - o.px) * alpha, o.py + (o.y - o.py) * alpha + waist, o.pz + (o.z - o.pz) * alpha);

@@ -1,14 +1,21 @@
 // Builds the meshes and colliders for one 100 m chunk at a given detail tier.
 // Tier 0: full detail with colliders. Tier 1: merged silhouettes only.
 import * as THREE from 'three';
-import { GeometryWriter } from '../core/GeometryWriter.js';
+import { GeometryWriter, rgb } from '../core/GeometryWriter.js';
 import { makeBox } from '../core/Collision.js';
 import { mergeGeometry } from '../core/mergeGeometry.js';
-import { contactSkirts } from '../core/Surfaces.js';
+import { contactSkirts, MATTE, TERRAIN } from '../core/Surfaces.js';
+import { dressBlock, dressPier } from './Facades.js';
 import { RoadNetwork } from './RoadNetwork.js';
 
 const RAIL_HEIGHT = 0.95;
+const ROOF = '#8a8883';
+const SOIL = [0.9, 0, 0]; // Finish of the ground. The middle number tells the shader about beaches.
+const BEACH = [0.9, 1, 0];
+const ROAD_SKIN = { dirt: 'gravel', pier: 'planks', dock: 'planks' };
+const LANE = { highway: 4, avenue: 6, street: 4.5 }; // Lane widths, for tyre tracks.
 const dummy = new THREE.Object3D();
+const owner = { land: null, beach: false };
 const matrix = new THREE.Matrix4();
 
 export class ChunkBuilder {
@@ -39,7 +46,10 @@ export class ChunkBuilder {
     for (const seg of segments) this.addRoad(ground, solids, colliders, seg, full);
     for (const b of data.blocks) {
       if (!full && b.w * b.h < 12) continue;
-      solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, { windows: b.windows, bottom: full && b.y > 0 });
+      solids.box(b.x, b.y, b.z, b.w, b.h, b.d, b.color, {
+        windows: b.windows, shop: b.shop, skin: full ? b.skin : null, bottom: full && b.y > 0, top: b.windows ? this.world.getLandAt(b.x, b.z).roof ?? ROOF : b.color,
+      });
+      if (b.dress) dressBlock(solids, b, full);
       if (!full) continue;
       if (b.solid) colliders.push(makeBox(b.x, b.z, b.w / 2, b.d / 2, b.y - 1, b.y + b.h));
       else if (b.w > 4 && b.d > 4 && b.h > 2.5) { // Upper storeys only matter to the camera.
@@ -90,6 +100,7 @@ export class ChunkBuilder {
     if (!any) return;
     const at = (i, j) => h[(j + 1) * (n + 3) + i + 1];
     const base = out.position.length / 3;
+    const near = step === 5;
     for (let j = 0; j <= n; j++) {
       for (let i = 0; i <= n; i++) {
         const x = x0 + i * step;
@@ -99,9 +110,18 @@ export class ChunkBuilder {
         const l = Math.hypot(nx, 2 * step, nz);
         const speckle = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
         const shade = 0.95 + (speckle - Math.floor(speckle)) * 0.1;
-        out.vertex(x, at(i, j), z, nx / l, (2 * step) / l, nz / l, world.getGroundColorAt(x, z), shade);
+        const { land, beach } = world.gridLandAt(x, z, owner);
+        let color = world.groundColor(at(i, j), owner);
+        if (near) { // The shader blends the ground types, and paints the shore over them by height.
+          color = rgb(land.ground);
+          out.base = beach ? BEACH : SOIL;
+          out.skin = land.skin ??= [TERRAIN, ...land.blend.map((share) => share * 255)];
+        }
+        out.vertex(x, at(i, j), z, nx / l, (2 * step) / l, nz / l, color, shade);
       }
     }
+    out.wear(null);
+    out.base = MATTE;
     for (let j = 0; j < n; j++) {
       for (let i = 0; i < n; i++) {
         if (Math.max(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)) < seabed) continue;
@@ -111,12 +131,13 @@ export class ChunkBuilder {
     }
   }
 
-  // A flat strip along a segment, between two lateral offsets (+ is left).
-  strip(out, seg, from, to, lift, color, t0 = 0, t1 = 1) {
+  // A flat strip along a segment, between two lateral offsets (+ is left). across: [value at from, value at to],
+  // which the shader reads as lanes on a road, or metres from the kerb on a sidewalk.
+  strip(out, seg, from, to, lift, color, t0 = 0, t1 = 1, across = [0, 0]) {
     const { a, b } = seg;
     // Sloping stretches get extra slices, so the surface looks as smooth as it drives.
     if (t1 - t0 > 0.4 && (Math.abs(a.slope) > 0.004 || Math.abs(b.slope) > 0.004)) {
-      for (let k = 0; k < 3; k++) this.strip(out, seg, from, to, lift, color, t0 + ((t1 - t0) * k) / 3, t0 + ((t1 - t0) * (k + 1)) / 3);
+      for (let k = 0; k < 3; k++) this.strip(out, seg, from, to, lift, color, t0 + ((t1 - t0) * k) / 3, t0 + ((t1 - t0) * (k + 1)) / 3, across);
       return;
     }
     const p = (t, off) => [
@@ -124,7 +145,7 @@ export class ChunkBuilder {
       RoadNetwork.heightOn(seg, t) + lift,
       a.z + (b.z - a.z) * t + (a.nz + (b.nz - a.nz) * t) * off,
     ];
-    out.quad(p(t0, to), p(t0, from), p(t1, from), p(t1, to), [0, 1, 0], color);
+    out.quad(p(t0, to), p(t0, from), p(t1, from), p(t1, to), [0, 1, 0], color, [across[1], 0, across[0], 0]);
   }
 
   addRoad(ground, solids, colliders, seg, full) {
@@ -133,17 +154,25 @@ export class ChunkBuilder {
     const mx = (a.x + b.x) / 2;
     const mz = (a.z + b.z) / 2;
     const my = (a.y + b.y) / 2;
-    if (full && road.sidewalk) this.strip(ground, seg, -road.half - 1.6, road.half + 1.6, 0.04, '#bdb9b0');
-    this.strip(ground, seg, -road.half, road.half, road.lift, road.color);
-    if (full) this.addMarkings(ground, seg, mx, mz, my);
+    if (full && road.sidewalk) this.addSidewalks(ground, seg, mx, mz);
+    const lanes = LANE[road.type] ? road.half / LANE[road.type] : 0;
+    if (full) ground.wear(ROAD_SKIN[road.type] ?? 'asphalt');
+    this.strip(ground, seg, -road.half, road.half, road.lift, road.color, 0, 1, [-lanes, lanes]);
+    ground.wear(null);
+    if (full) {
+      ground.wear('paint');
+      this.addMarkings(ground, seg, mx, mz, my);
+      ground.wear(null);
+    }
 
     const terrain = world.getTerrainHeightAt(mx, mz);
     const clearance = my - terrain;
     const yaw = Math.atan2(b.x - a.x, b.z - a.z);
     const length = Math.hypot(b.x - a.x, b.z - a.z) + 0.4;
     const slope = (b.y - a.y) * (length / (length - 0.4));
+    if (full && road.flat) dressPier(solids, seg, mx, my, mz, terrain, yaw, length);
     if (clearance > 0.7) {
-      solids.box(mx, my - 0.6, mz, road.width, 0.45 + road.lift, length, '#8f9091', { yaw, slope, bottom: true });
+      solids.box(mx, my - 0.6, mz, road.width, 0.45 + road.lift - (road.flat ? 0.02 : 0), length, road.flat ? '#6b5136' : '#8f9091', { yaw, slope, skin: full ? (road.flat ? 'planks' : 'concrete') : null, bottom: true });
       this.addPillar(solids, colliders, seg, mx, mz, my, terrain, yaw, full);
     }
     if (road.flat) return;
@@ -159,7 +188,7 @@ export class ChunkBuilder {
       const wall = edge > world.waterLevel && my - edge < 4.5;
       const base = wall ? edge - 0.3 : my - 0.6;
       const height = my + road.lift + RAIL_HEIGHT - base;
-      solids.box(x, base, z, 0.35, height, length, '#a5a6a6', { yaw, slope });
+      solids.box(x, base, z, 0.35, height, length, '#a5a6a6', { yaw, slope, skin: full ? 'concrete' : null, bevel: full ? 0.05 : 0 });
       if (full) colliders.push(makeBox(x, z, 0.18, length / 2, base, base + height, yaw));
     }
   }
@@ -177,8 +206,38 @@ export class ChunkBuilder {
     if (under < 1.6) return;
     // None under low bridges: over land they look odd, over the river boats need the gap.
     if (y < 2.4 && !seg.road.flat) return;
-    solids.box(x, terrain - 0.5, z, 2, y - terrain, 1.4, '#83858a', { yaw });
+    if (!seg.road.flat || !full) solids.box(x, terrain - 0.5, z, 2, y - terrain, 1.4, seg.road.flat ? '#6b5136' : '#83858a', { yaw, skin: full ? 'concrete' : null });
     if (full) colliders.push(makeBox(x, z, 1, 0.7, terrain, y - 0.6, yaw));
+  }
+
+  // Paving on both sides, with a pale kerb stone along the road.
+  addSidewalks(ground, seg, mx, mz) {
+    const { half } = seg.road;
+    const [skin, color] = this.world.getLandAt(mx, mz).walk ?? ['sidewalk', '#bdb9b0'];
+    for (const side of [1, -1]) {
+      const [from, to] = side > 0 ? [half - 0.2, half + 1.6] : [-half - 1.6, -half + 0.2];
+      ground.wear(skin);
+      this.strip(ground, seg, from, to, 0.04, color, 0, 1, side > 0 ? [0.01, 1.8] : [1.8, 0.01]);
+      ground.wear('concrete');
+      this.strip(ground, seg, side > 0 ? half : -half - 0.18, side > 0 ? half + 0.18 : -half, 0.055, '#c9c6bf');
+    }
+    ground.wear(null);
+  }
+
+  // Zebra bars and a stop line where a street runs into a junction.
+  addCrosswalk(ground, seg, mx, mz, my, lift) {
+    const { road, a, b } = seg;
+    const other = (r, h) => r !== road && !r.flat && r.type !== 'dirt' && Math.abs(h - my) < 1.5;
+    const near = (p) => this.world.roads.edgeDistance(p.x, p.z, other);
+    const [da, db] = [near(a), near(b)];
+    if (Math.min(da, db) > 4.4) return;
+    const ahead = db < da; // Which end the junction is at.
+    const bars = Math.floor(road.width / 1.1);
+    for (let k = 0; k < bars; k++) {
+      const off = (k - (bars - 1) / 2) * 1.1;
+      this.strip(ground, seg, off - 0.28, off + 0.28, lift, '#e4e4e0', ahead ? 0.42 : 0.18, ahead ? 0.82 : 0.58);
+    }
+    this.strip(ground, seg, ahead ? -road.half + 0.3 : 0.2, ahead ? -0.2 : road.half - 0.3, lift, '#e4e4e0', ahead ? 0.22 : 0.71, ahead ? 0.29 : 0.78);
   }
 
   addMarkings(ground, seg, mx, mz, my) {
@@ -196,11 +255,12 @@ export class ChunkBuilder {
         line(s * (road.half - 0.8), 0.16, '#e4e4e0');
       }
     } else if (road.type === 'avenue' || road.type === 'street') {
-      line(0, 0.16, '#d9b04a', 0.15, 0.65);
+      if (road.type === 'avenue') for (const off of [-0.14, 0.14]) line(off, 0.12, '#d9b04a');
+      else line(0, 0.16, '#d9b04a', 0.15, 0.65);
+      for (const s of [-1, 1]) line(s * (road.half - 0.35), 0.12, '#e4e4e0');
+      if (road.sidewalk) this.addCrosswalk(ground, seg, mx, mz, my, lift + 0.004);
     } else if (road.type === 'runway') {
       line(0, 0.7, '#e4e4e0', 0.1, 0.7);
-    } else if (road.flat) {
-      for (let t = 0.1; t < 1; t += 0.2) line(0, road.width, '#775a3c', t, t + 0.02);
     }
   }
 
@@ -229,7 +289,11 @@ export class ChunkBuilder {
 
   addTreeSilhouettes(solids, props) {
     for (const p of props) {
-      if (p.type === 'tree') solids.box(p.x, p.y + 1.6, p.z, 3.4 * p.scale, 4 * p.scale, 3.4 * p.scale, '#506f37', { taper: 0.6 });
+      if (p.type === 'tree') solids.box(p.x, p.y + 1.6, p.z, 3.4 * p.scale, 4 * p.scale, 3.4 * p.scale, '#4f7038', { taper: 0.6 });
+      else if (p.type === 'pine') {
+        solids.box(p.x, p.y + 1.6 * p.scale, p.z, 3.4 * p.scale, 3.4 * p.scale, 3.4 * p.scale, '#2f4f2c', { taper: 0.5 });
+        solids.box(p.x, p.y + 4.6 * p.scale, p.z, 2.4 * p.scale, 3.8 * p.scale, 2.4 * p.scale, '#365a31', { taper: 0.12 });
+      }
       else if (p.type === 'palm') {
         solids.box(p.x, p.y, p.z, 0.35, 6.6 * p.scale, 0.35, '#8c7150');
         solids.box(p.x, p.y + 6.3 * p.scale, p.z, 4.6 * p.scale, 0.7, 4.6 * p.scale, '#47803f', { taper: 0.3 });

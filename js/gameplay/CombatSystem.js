@@ -10,6 +10,7 @@ const BODY_RADIUS = 0.42;
 const HEAD_RADIUS = 0.26;
 const GRAVITY = 16;
 const angleTo = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+const TIP = { pistol: 0.08, revolver: 0.14, shotgun: 0.5, smg: 0.16, rifle: 0.5, sniper: 0.85 }; // Muzzle, ahead of the hand.
 const forward = new THREE.Vector3();
 
 export class CombatSystem {
@@ -263,6 +264,7 @@ export class CombatSystem {
       if (this.reloadId !== this.active) this.reloading = 0;
       else if ((this.reloading -= dt) <= 0) this.finishReload();
     }
+    this.player.reload = this.reloading > 0 && !this.player.vehicle ? 1 - this.reloading / this.spec(this.reloadId).reload : 0;
     this.stepThrown(dt);
     if (!trigger || this.cooldown > 0 || this.reloading > 0 || this.player.stun > 0 || this.player.swimming) return;
     const id = this.active;
@@ -305,9 +307,14 @@ export class CombatSystem {
     }
     this.bloom = Math.min(0.05, this.bloom + w.kick * 0.12);
     this.rig.kick(w.kick);
+    if (!player.vehicle) player.recoil = Math.min(1, player.recoil * 0.5 + 0.2 + w.kick * 3.4);
     gunshot(w.sound);
-    city.particles.emit('muzzle', 3, mx, my, mz);
-    city.particles.emit('shell', 1, o.x, my, o.z, -Math.cos(yaw) * 1.6, 0, Math.sin(yaw) * 1.6);
+    const punch = 0.7 + w.kick * 4; // Bigger calibres flash and smoke more.
+    const [fx, fz] = [Math.sin(yaw), Math.cos(yaw)];
+    const tip = player.vehicle ? 0 : TIP[id] ?? 0.2;
+    city.particles.emit('muzzle', 1, mx + fx * tip, my, mz + fz * tip, player.vx, 0, player.vz, punch);
+    city.particles.emit('gunsmoke', w.kick > 0.1 ? 4 : 1, mx + fx * tip, my, mz + fz * tip, fx * 1.6, 0.2, fz * 1.6, punch);
+    if (id !== 'revolver') city.particles.emit('shell', 1, o.x + fx * 0.35, my, o.z + fz * 0.35, -fz * 1.7, 0, fx * 1.7, w.pellets ? 1.6 : 1);
     if (!ammo.mag) this.reload();
     this.alarm(o.x, o.z);
   }
@@ -376,14 +383,36 @@ export class CombatSystem {
       this.hitPerson(hit.ref, w.damage * (hit.head ? this.data.critical : 1), dx, dz, w.push, hit.head);
       particles.emit('wound', 4, hit.x, hit.y, hit.z);
     } else if (hit.kind === 'vehicle') {
-      particles.emit('spark', 3, hit.x, hit.y, hit.z);
+      particles.emit('spark', 6, hit.x, hit.y, hit.z, -dx * 3, 0, -dz * 3);
       this.hitVehicle(hit.ref, w.damage);
     } else if (hit.kind === 'chopper') {
-      particles.emit('spark', 4, hit.x, hit.y, hit.z);
+      particles.emit('spark', 7, hit.x, hit.y, hit.z, -dx * 3, 0, -dz * 3);
       hit.ref.hurt(w.damage);
       hitMark(false);
       this.events.focus('hit');
-    } else if (hit.kind) particles.emit('dust', 2, hit.x, hit.y, hit.z);
+    } else if (hit.kind) this.scar(hit, dx, dz);
+  }
+
+  // A miss still shows what it struck: water, sand, or stone and steel.
+  scar({ kind, x, y, z }, dx, dz) {
+    const { particles } = this.city;
+    const { world } = this;
+    if (kind === 'ground' && y < world.waterLevel) {
+      const t = (world.waterLevel - y) * 0.4;
+      particles.emit('splash', 1, x - dx * t, world.waterLevel + 0.15, z - dz * t);
+      particles.emit('spray', 4, x - dx * t, world.waterLevel + 0.1, z - dz * t, 0, 1.5, 0, 0.7);
+      return;
+    }
+    const [bx, bz] = kind === 'wall' ? [x - dx * 0.06, z - dz * 0.06] : [x, z];
+    const surface = kind === 'ground' ? world.getSurfaceTypeAt(x, z, y + 0.4) : 'asphalt';
+    if (surface !== 'asphalt') {
+      particles.emit(surface === 'sand' ? 'sand' : 'dirt', 2, bx, y + 0.05, bz, 0, 0.6, 0, 0.45);
+      particles.emit('clod', 2, bx, y + 0.05, bz);
+      return;
+    }
+    particles.emit('dust', 2, bx, y, bz, -dx * 1.2, 0.2, -dz * 1.2);
+    particles.emit('chip', 4, bx, y, bz, -dx * 2, 0.4, -dz * 2);
+    particles.emit('spark', 2, bx, y, bz, -dx * 3, 0, -dz * 3, 0.8);
   }
 
   hitPerson(o, damage, dx, dz, push, critical = false) {

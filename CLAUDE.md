@@ -11,6 +11,8 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 
 ## Greybox first
 - Every entity requests its mesh through `js/core/AssetManager.js`. Nothing else loads or builds entity models.
+- The procedural models are in `js/core/`: `VehicleModels.js`, `CharacterModels.js`, `WeaponModels.js`, `PlantModels.js`, and `ProceduralModels.js` for props. All are drawn with `GeometryWriter` (`box` with a bevel, `tube`, `pipe` for limbs, `sheet` for smooth curved shells).
+- A vehicle model needs `body`, four wheels, `brake_lights` (hidden until braking) and, when damaged, `hood`, `bumper_F/R`, `lamp_L`, `scuffs`, `dents`. Its `far` version leaves out small parts.
 - AssetManager uses `./assets/models/<name>.glb` for names listed in `data/models.json`, otherwise a lightweight procedural Three.js fallback. To enable a `.glb`, add the file and its name to that list (this avoids a 404 per missing model).
 - Build the procedural fallback first. The game must be fully playable with zero `.glb` files.
 
@@ -19,13 +21,27 @@ Mobile-first 3D open-world crime sandbox. Runs directly on GitHub Pages; later p
 - Chunks use 3 LOD tiers. Outside the bubble, nothing is simulated, animated or rendered at full detail.
 - Traffic, NPCs, props and effects are pooled and bubble-scoped. Dispose geometry, materials and textures on unload.
 - Prefer instancing and shared materials. Avoid per-frame allocations. Clamp frame delta. Cap pixel ratio at 1.5.
+- Chunks are built while driving, so `ChunkBuilder` and `Facades` must stay fast: about 4 ms for a typical chunk on a desktop. Building details go into the chunk's one mesh, never into a mesh of their own.
 - Pool caps, draw distance, pixel ratio, shadow size and every picture effect per quality level live in `data/graphics.json` (Low/Med/High in the SET menu).
 - Breakable props are baked into one mesh per chunk. Add new ones in `data/props.json`, never as separate meshes.
+
+## Surfaces: textures and palettes
+- `js/core/TextureFactory.js` paints every texture into offscreen canvases at start-up. No image files. All layers share two texture arrays (`detail`: tint and roughness, `relief`: normal, height, light), so one mesh can mix materials in one draw call. Add a surface to `PLAIN` or a window style to `WINDOWS` there.
+- Each vertex names its texture (`surface` attribute). `writer.wear('planks')` or `{ skin: 'planks' }` sets it, otherwise the `SKINS` table in `Surfaces.js` picks one by colour. Textures are placed by world position in metres, so nothing stretches. Plain layers average to neutral: the vertex colour decides the hue.
+- Building blocks in `WorldMap` and `Landmarks` carry `windows`, `shop`, `skin` and `dress`. `js/world/Facades.js` adds cornices, awnings, balconies, roof units and pier timber from `dress`. It is only visual: solid blocks alone decide collisions.
+- Each district has `base` (60%), `structure` (30%) and `accent` (10%) colours in `data/world.json`, plus `blend` (grass, paving, gravel share of its ground), `walk` and `roof`. Keep new things inside that palette.
+- `relief` and `sharpness` in `data/graphics.json` switch normal maps, lit rooms behind windows and texture filtering per quality level. Low has none of them, so shading that matters must also be in the tint.
+
+## Particles and game feel
+- `js/core/ParticleSystem.js` is one pool of sprites in one draw call. Kinds, ambient effects and wind are in `data/particles.json`, sprites in `ParticleAtlas.js`. Call `city.particles.emit(kind, count, x, y, z, vx, vy, vz, scale)`.
+- `js/world/Trails.js` draws skidmarks, ruts and wakes. `js/gameplay/WheelEffects.js` decides when. `js/world/Ambience.js` adds dust, mist, leaves and chimney smoke around the camera.
+- Things that should feel physical use `js/core/Spring.js`: squash and stretch and lean (`PlayerController`), body dive, squat and roll (`Ride` in `VehicleView`), camera lag and jolts (`CameraRig`). These are only for show and never change the physics.
+- Camera: `addShake(0..1)` for rumble, `jolt(x, y, z)` for a push in one direction, `kick(amount)` for recoil, `blast(x, z, target)` for explosions. All respect the device's reduced-motion setting.
 
 ## Picture: light, sky, water, post-processing
 - `js/core/LightingSystem.js` owns the clock, sun and moon, sky fill, haze, exposure and the environment map. All colours and strengths by hour are in `data/atmosphere.json`. Missions only call `environment.setMood(name)`.
 - `js/core/SharedUniforms.js` holds the uniforms every shader shares, and replaces three.js's fog. `scene.fog.near` is the haze density and `far` the draw distance.
-- `js/core/Surfaces.js` holds the shared materials. A colour's gloss, metal and glow come from the `FINISHES` table there, keyed by the hex used in the model. Give a new lamp, neon trim or chrome part a listed colour, or add its colour to the table.
+- `js/core/Surfaces.js` holds the shared materials. A colour's gloss, metal and glow come from the `FINISHES` table there, keyed by the hex used in the model. Give a new lamp, neon trim or chrome part a listed colour, or add its colour to the table. `GroundEffects` finds a car's lamps by those colours.
 - Only light a surface emits may bloom. Opaque shaders write that share to alpha. Unlit effects that should bloom use colours brighter than 1.
 - `js/core/RenderPipeline.js` draws the frame. Low draws straight to the screen, Med and High go through `EffectComposer`. Anything that must be seen on Low cannot depend on post-processing.
 - `js/world/GroundEffects.js` draws contact shadows and vehicle lights for moving things. `ChunkBuilder` bakes contact patches and street-lamp light for fixed things.
@@ -96,7 +112,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - `stop_vehicle` chases a car around `stops` until its health falls to `at`. `mood: "sunset"` on a cutscene changes the light.
 - Other stage keys: `patrol` (police on foot), `people` (bystanders), `maxStars` (fail above it), `patience` (slower arrests), `barricade`.
 - Mission vehicles set `vehicle.mission`, and story people set `keep`, so streaming never removes them. `cleanUp()` must undo everything a mission adds.
-- Roles in `PedestrianPool`: `civ`, `cop`/`swat`/`fed`, `gang` (Syndicate enforcers) and `ally` (companions; the player cannot hit them). `figure: 'name'` draws a person with a full hero model.
+- Roles in `PedestrianPool`: `civ`, `cop`/`swat`/`fed`, `gang` (Syndicate enforcers) and `ally` (companions; the player cannot hit them). `KITS` there gives a role its own torso and head. `figure: 'name'` draws a person with a full hero model.
 - Story lines live in `data/dialogue_ch1.json` to `data/dialogue_ch3.json`, with ids like `ch2_m6_01` and speaker ids. Never renumber published ids: voice files use them.
 - Progress is saved only when a mission is passed or exited, never in the middle of one.
 
@@ -112,7 +128,7 @@ Mathew Turner, Ellie Monroe, Ray Mercer. Within 60m, or in the same vehicle, swi
 - When a line's text changes, delete its `.mp3`, because existing clips are skipped.
 
 ## Planned systems (build only in their phase)
-- Phase 7B: building and vehicle geometry. Phase 7C: UI screens.
+- Phase 7C: UI screens.
 - Android APK packaging.
 
 ## Target folder tree

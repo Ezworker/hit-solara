@@ -8,6 +8,8 @@
   "pedestrians": {
     "walk": [1.1, 1.8], "run": 5.6, "knockdownSpeed": 4.5, "health": 60, "aggressive": 0.25, "settleTime": 4, "alertness": [0, 0.6],
     "skins": ["#c48f68", "#8d5b3e", "#e0b18d", "#5f3d2a", "#d3a07a"],
+    "headwear": [["long", 0.9], ["long", 0.5], ["cap", 0.7], ["sunhat", 0.5], ["cap", 0.1]],
+    "hair": ["#2b211b", "#4a3020", "#7a4b2c", "#b5813f", "#17181a", "#8a8d90"], "hats": ["#efe3c4", "#d8c08a", "#f4f1e6"],
     "outfits": {
       "coral":     { "shirts": ["#ff7bbf", "#ffd84d", "#43d3cf", "#ff8f5a", "#ffffff"], "pants": ["#2fa8c9", "#f2f2ea", "#e8548f"], "shorts": true, "bareArms": true },
       "bayview":   { "shirts": ["#23272e", "#2c3444", "#3b3f45", "#1c2230"], "pants": ["#1d2026", "#262c38"] },

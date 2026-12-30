@@ -45,6 +45,7 @@ export class BoatPhysics extends VehiclePhysics {
     const fx = Math.sin(this.yaw);
     const fz = Math.cos(this.yaw);
     let forward = this.vx * fx + this.vz * fz;
+    const before = forward;
     let side = this.vx * fz - this.vz * fx;
     this.steer = approach(this.steer, input.steer + this.pull * 0.5, 3 * dt);
     if (input.throttle) forward += spec.accel * this.power * Math.max(0, 1 - forward / spec.topSpeed) * dt;
@@ -57,6 +58,7 @@ export class BoatPhysics extends VehiclePhysics {
     this.vx = fx * forward + fz * side;
     this.vz = fz * forward - fx * side;
     this.speed = forward;
+    this.surge = (forward - before) / dt;
   }
 
   // Adds the shoreline to the usual wall checks.

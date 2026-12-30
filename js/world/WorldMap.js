@@ -1,6 +1,6 @@
 // Deterministic layout of Solara Coast: terrain, districts, surfaces and chunk contents.
 // Units are metres. North is -Z, east is +X. No Three.js dependency.
-import { landmarkBlocks } from './Landmarks.js';
+import { landmarkBlocks, quarterTurn } from './Landmarks.js';
 import { RoadNetwork } from './RoadNetwork.js';
 import { buildStreetProps } from './StreetProps.js';
 
@@ -53,8 +53,9 @@ export class WorldMap {
     this.waterLevel = data.waterLevel;
     this.districts = Object.entries(data.districts).map(([id, d]) => ({ id, ...d }));
     this.heights = new Float32Array(N * N);
+    this.owners = new Uint8Array(N * N); // Per grid point: district number + 1, or 0 for the mainland. 128 more on a beach.
     for (let j = 0; j < N; j++) {
-      for (let i = 0; i < N; i++) this.heights[j * N + i] = this.shapeTerrain(i * GRID - EXTENT, j * GRID - EXTENT);
+      for (let i = 0; i < N; i++) this.heights[j * N + i] = this.shapeTerrain(i * GRID - EXTENT, j * GRID - EXTENT, j * N + i);
     }
     const terrainAt = (x, z) => this.getTerrainHeightAt(x, z);
     this.roads = new RoadNetwork(data, terrainAt);
@@ -78,10 +79,12 @@ export class WorldMap {
     return { distance: best, owner };
   }
 
-  shapeTerrain(x, z) {
+  shapeTerrain(x, z, index) {
     const { waterLevel, seabed, river, beaches } = this.data;
     const river0 = lineDistance(x, z, river.line) - river.halfWidth;
-    const d = Math.min(this.landDistance(x, z).distance, river0);
+    const { distance, owner } = this.landDistance(x, z);
+    const d = Math.min(distance, river0);
+    this.owners[index] = (owner ? this.districts.indexOf(owner) + 1 : 0) + (this.isBeach(x, z) ? 128 : 0);
     if (d < 0) return waterLevel + Math.max(-1, d / 14) * (waterLevel - seabed);
     let width = 8;
     for (const b of beaches) {
@@ -135,11 +138,26 @@ export class WorldMap {
     return this.data.beaches.some((b) => lineDistance(x, z, b.line) < b.width);
   }
 
-  getGroundColorAt(x, z) {
-    const h = this.getTerrainHeightAt(x, z);
+  // Colours for distant land. Up close the shader paints the shore itself, see LAND in Surfaces.js.
+  groundColor(h, { land, beach }) {
     if (h < this.waterLevel - 0.6) return '#6f8f86';
-    if (h < -0.05) return this.isBeach(x, z) ? '#ead7a4' : '#9c8c6c';
-    return this.landDistance(x, z).owner?.ground ?? this.data.mainland.ground;
+    if (h < -0.12) return beach ? '#ead7a4' : '#9c8c6c';
+    return land.ground;
+  }
+
+  // The same for points of the terrain grid, without measuring anything: { land, beach }.
+  gridLandAt(x, z, out) {
+    const i = Math.min(N - 1, Math.max(0, Math.round((x + EXTENT) / GRID)));
+    const j = Math.min(N - 1, Math.max(0, Math.round((z + EXTENT) / GRID)));
+    const code = this.owners[j * N + i];
+    out.land = this.districts[(code & 127) - 1] ?? this.data.mainland;
+    out.beach = code > 127;
+    return out;
+  }
+
+  // The ground's owner: { ground (colour), blend: [grass, paving, gravel], the rest is sand }.
+  getLandAt(x, z) {
+    return this.landDistance(x, z).owner ?? this.data.mainland;
   }
 
   // --- Placement -------------------------------------------------------------
@@ -177,7 +195,7 @@ export class WorldMap {
 
   // --- Chunk data ------------------------------------------------------------
 
-  // Returns { blocks, props }. Blocks are axis-aligned boxes; solid ones collide.
+  // Returns { blocks, props, vents }. Blocks are axis-aligned boxes; solid ones collide.
   getChunkData(ix, iz) {
     const key = `${ix},${iz}`;
     if (!this.chunks.has(key)) this.chunks.set(key, this.generateChunk(ix, iz));
@@ -189,12 +207,19 @@ export class WorldMap {
     const x0 = ix * size;
     const z0 = iz * size;
     const inChunk = (o) => Math.floor(o.x / size) === ix && Math.floor(o.z / size) === iz;
-    const out = { blocks: [], props: this.roadProps.filter(inChunk) };
+    const out = { blocks: [], props: this.roadProps.filter(inChunk), vents: [] };
     for (const l of this.landmarks) if (inChunk(l)) out.blocks.push(...l.blocks);
 
     const rand = seeded(ix, iz);
     this.fillLots(out, x0, z0, size, rand);
     this.fillTrees(out, x0, z0, size, rand);
+    for (const b of out.blocks) { // Chimneys that smoke, see Ambience.js.
+      if (!b.dress?.vent) continue;
+      const [across, up, out0] = b.dress.vent;
+      const [w, d] = b.front % 2 ? [b.d, b.w] : [b.w, b.d];
+      const [dx, dz] = quarterTurn(across * w, out0 * d, b.front);
+      out.vents.push({ x: b.x + dx, y: b.y + b.h + up, z: b.z + dz });
+    }
     return out;
   }
 
@@ -217,11 +242,20 @@ export class WorldMap {
             .map(([sx, sz]) => [cx + sx * slack[0], cz + sz * slack[1]])
             .find(([x, z]) => this.isClear(x, z, w / 2, d / 2, 2.6));
           if (!spot) continue;
+          const from = out.blocks.length;
           LOTS[owner.id](out, owner, spot[0], spot[1], w, d, r);
+          const [first] = out.blocks.slice(from);
+          if (first?.dress && first.dress.style !== 'container') first.front = this.streetSide(first);
           break;
         }
       }
     }
+  }
+
+  // Which side of a block faces the nearest road: 0 south, 1 east, 2 north, 3 west.
+  streetSide({ x, z, w, d }) {
+    const far = [[0, d / 2], [w / 2, 0], [0, -d / 2], [-w / 2, 0]].map(([dx, dz]) => this.roads.edgeDistance(x + dx * 1.2, z + dz * 1.2));
+    return far.indexOf(Math.min(...far));
   }
 
   fillTrees(out, x0, z0, size, rand) {
@@ -238,7 +272,7 @@ export class WorldMap {
         if (roll > chance || distance < 3 || this.getTerrainHeightAt(x, z) < -0.9) continue;
         if (this.roads.edgeDistance(x, z) < 2.4 || this.inReserve(x, z, 2) || this.nearSpawn(x, z, 5)) continue;
         if (solids.some((b) => Math.abs(b.x - x) < b.w / 2 + 1.5 && Math.abs(b.z - z) < b.d / 2 + 1.5)) continue;
-        const type = owner.id === 'riverbend' || owner.id === 'bayview' ? 'tree' : 'palm';
+        const type = { riverbend: 'pine', bayview: 'tree' }[owner.id] ?? 'palm';
         out.props.push({ type, x, z, y: this.getTerrainHeightAt(x, z), yaw, scale });
       }
     }
@@ -246,46 +280,54 @@ export class WorldMap {
 }
 
 // --- District lot recipes: (out, district, x, z, width, depth, random[6]) ---
+// Every district paints by the 60-30-10 rule: mostly its base colours, a third structure, a touch of accent.
 
 const pick = (list, r) => list[Math.floor(r * list.length)];
+const wallOf = (d, r) => (r < 0.68 ? pick(d.base, r / 0.68) : pick(d.structure, (r - 0.68) / 0.32));
 
-function block(out, x, y, z, w, h, d, color, { solid = false, windows = false } = {}) {
-  out.blocks.push({ x, y, z, w, h, d, color, solid, windows });
+// windows, shop, skin: see GeometryWriter.box. dress: { style, ... } for Facades.js.
+function block(out, x, y, z, w, h, d, color, options) {
+  out.blocks.push({ x, y, z, w, h, d, color, solid: false, windows: null, ...options });
 }
 
 const LOTS = {
   driftwood(out, d, x, z, w, depth, r) {
     if (r[5] < 0.22) return; // Empty sandy lot.
     const h = 3.2 + Math.floor(r[2] * 2) * 2.8;
-    block(out, x, 0, z, w * 0.8, h, depth * 0.7, pick(d.walls, r[3]), { solid: true, windows: true });
-    block(out, x, h, z, w * 0.86, 0.35, depth * 0.76, pick(d.trim, r[4]));
+    const [structure, wall] = [pick(d.structure, r[4]), wallOf(d, r[3])];
+    const skin = r[4] < 0.45 ? 'siding' : 'stucco';
+    block(out, x, 0, z, w * 0.8, h, depth * 0.7, wall, { solid: true, windows: 'motel', skin, dress: { style: 'motel', structure, accent: d.accent } });
+    block(out, x, h, z, w * 0.86, 0.35, depth * 0.76, structure);
   },
 
   coral(out, d, x, z, w, depth, r) {
     const h = 10 + r[2] ** 2 * 36;
-    const trim = pick(d.trim, r[4]);
-    const wall = pick(d.walls, r[3]);
-    block(out, x, 0, z, w, h, depth, wall, { solid: true, windows: true });
-    block(out, x, h, z, w + 0.8, 0.7, depth + 0.8, trim);
-    block(out, x, h + 0.7, z, w * 0.62, h * 0.22, depth * 0.62, wall, { windows: true });
-    block(out, x, h * 1.22 + 0.7, z, w * 0.66, 0.5, depth * 0.66, trim);
-    block(out, x, 3.6, z, w + 1, 0.4, depth + 1, trim);
+    const accent = pick(d.accent, r[4]);
+    const [wall, structure] = [wallOf(d, r[3]), pick(d.structure, r[5])];
+    block(out, x, 0, z, w, h, depth, wall, { solid: true, windows: 'deco', shop: 'shop', skin: 'stucco', dress: { style: 'deco', wall, structure, accent } });
+    block(out, x, h, z, w + 0.8, 0.7, depth + 0.8, structure, { skin: 'stucco' });
+    block(out, x, h + 0.7, z, w * 0.62, h * 0.22, depth * 0.62, wall, { windows: 'deco', skin: 'stucco' });
+    block(out, x, h * 1.22 + 0.7, z, w * 0.66, 0.5, depth * 0.66, accent);
+    block(out, x, 3.6, z, w + 1, 0.4, depth + 1, accent);
   },
 
   bayview(out, d, x, z, w, depth, r) {
     const h = 24 + r[2] ** 1.6 * 72;
-    const wall = pick(d.walls, r[3]);
-    block(out, x, 0, z, w, 7, depth, pick(d.trim, r[4]), { solid: true, windows: true });
-    block(out, x, 7, z, w * 0.88, h * 0.72, depth * 0.88, wall, { windows: true });
-    block(out, x, 7 + h * 0.72, z, w * 0.66, h * 0.28, depth * 0.66, wall, { windows: true });
-    block(out, x, 7 + h, z, w * 0.3, 3, depth * 0.3, pick(d.trim, r[4]));
+    const [wall, structure] = [pick(d.base, r[3]), pick(d.structure, r[4])];
+    const upper = 7 + h * 0.72;
+    block(out, x, 0, z, w, 7, depth, structure, { solid: true, windows: 'deco', shop: 'shop', skin: 'stone', dress: { style: 'tower', base: 7, upper, crown: 7 + h, wall, structure, accent: pick(d.accent, r[5]) } });
+    block(out, x, 7, z, w * 0.88, h * 0.72, depth * 0.88, wall, { windows: 'curtain', skin: 'panel' });
+    block(out, x, upper, z, w * 0.66, h * 0.28, depth * 0.66, wall, { windows: 'curtain', skin: 'panel' });
+    block(out, x, 7 + h, z, w * 0.3, 3, depth * 0.3, structure, { skin: 'panel' });
   },
 
   port(out, d, x, z, w, depth, r) {
+    const structure = pick(d.structure, r[4]);
     if (r[5] < 0.3) {
       const h = 7 + r[2] * 4;
-      block(out, x, 0, z, w, h, depth, pick(d.walls, r[3]), { solid: true });
-      block(out, x, h, z, w * 0.96, 1.1, depth * 0.5, pick(d.trim, r[4]));
+      const wall = wallOf(d, r[3]);
+      block(out, x, 0, z, w, h, depth, wall, { solid: true, windows: 'works', shop: null, skin: r[4] < 0.5 ? 'corrugated' : 'concrete', dress: { style: 'shed', structure, accent: d.accent[0], vent: r[1] < 0.55 ? [-0.34, 5.1, -0.36] : null } });
+      block(out, x, h, z, w * 0.96, 1.1, depth * 0.5, structure, { skin: 'corrugated' });
       return;
     }
     // Rows of stacked 2.4 m wide containers.
@@ -295,15 +337,14 @@ const LOTS = {
       const cz = z - depth / 2 + 1.8 + k * 3.6;
       for (let s = 0; s < stack; s++) {
         const color = d.containers[Math.floor(r[3] * 60 + k * 5 + s * 7) % d.containers.length];
-        block(out, x, s * 2.6, cz, Math.min(12, w), 2.55, 2.4, color, { solid: s === 0 });
+        block(out, x, s * 2.6, cz, Math.min(12, w), 2.55, 2.4, color, { solid: s === 0, skin: 'container', dress: { style: 'container' } });
       }
     }
   },
 
   riverbend(out, d, x, z, w, depth, r) {
     if (r[5] > 0.16) return; // Mostly forest.
-    block(out, x, 0, z, w * 0.5, 3, depth * 0.45, pick(d.walls, r[3]), { solid: true, windows: true });
-    block(out, x, 3, z, w * 0.58, 0.8, depth * 0.5, pick(d.trim, r[4]));
-    block(out, x, 3.8, z, w * 0.58, 0.7, depth * 0.24, pick(d.trim, r[4]));
+    const structure = pick(d.structure, r[4]);
+    block(out, x, 0, z, w * 0.5, 3, depth * 0.45, pick(d.base, r[3]), { solid: true, windows: 'cabin', skin: 'planks', dress: { style: 'cabin', structure, accent: d.accent[0], roof: d.roof, vent: [0.3, 3.4, -0.18] } });
   },
 };

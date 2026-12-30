@@ -111,6 +111,12 @@ export class ActionLayer {
     Object.assign(city.events, {
       crime: (type, x, z) => this.crime(type, x, z),
       blast: (x, z, blast, vehicle) => this.blast(x, z, blast, vehicle),
+      smash: (physics, prop) => { // Something in the road gave way. Barricades and poles more than cones.
+        if (physics !== player.vehicle?.physics) return;
+        const k = 0.1 + prop.slow * 5 + (prop.splinters ? 0.12 : 0) + Math.min(0.2, physics.spec.mass * 0.022);
+        rig.addShake(k + 0.1);
+        rig.jolt(Math.sin(physics.yaw) * k, 0, Math.cos(physics.yaw) * k);
+      },
     });
     player.onLand = (speed) => {
       const { safe, scale } = data.player.fall;
@@ -166,7 +172,7 @@ export class ActionLayer {
       }
     }
     const b = player.vehicle?.physics ?? player;
-    rig.addShake(1.1 - Math.hypot(b.x - x, b.z - z) / 60);
+    rig.blast(x, z, b);
   }
 
   // --- Vehicles --------------------------------------------------------------

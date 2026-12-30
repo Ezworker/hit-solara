@@ -1,5 +1,6 @@
 // The playable character on foot: walking, sprinting, jumping, swimming, and getting in and out of cars.
 import { circleVsBox } from '../core/Collision.js';
+import { Spring } from '../core/Spring.js';
 
 const RADIUS = 0.35;
 const HEIGHT = 1.8;
@@ -34,6 +35,12 @@ export class PlayerController {
     this.onLand = null; // (downward speed) => void
     this.onStruck = null; // (speed, nx, nz) => void, when a car hits him.
     this.phase = 0;
+    this.recoil = 0; // Set by CombatSystem when a shot goes off, 0 to 1.
+    this.reload = 0; // How far through a reload, 0 to 1. 0 when not reloading.
+    this.stretch = new Spring(19, 0.36); // Squash and stretch: jumps and landings.
+    this.lean = new Spring(12, 0.6);
+    this.hips = new Spring(17, 0.5); // Height of the hips below standing.
+    this.heading = 0;
     this.prev = {};
     this.place(0, 0, 0);
   }
@@ -55,6 +62,13 @@ export class PlayerController {
   place(x, z, yaw, y = this.world.getGroundHeightAt(x, z)) {
     Object.assign(this, { x, y, z, yaw, vx: 0, vy: 0, vz: 0, grounded: true, swimming: false, stun: 0 });
     this.savePrevious();
+    this.settle();
+  }
+
+  settle() {
+    for (const s of [this.stretch, this.lean, this.hips]) s.reset();
+    this.heading = this.yaw;
+    this.recoil = 0;
   }
 
   savePrevious() {
@@ -124,6 +138,7 @@ export class PlayerController {
     if (jump && this.grounded) {
       this.vy = JUMP;
       this.grounded = false;
+      this.stretch.kick(3.4);
     }
     if (this.grounded && ground > this.y - STEP_UP) {
       this.y = ground;
@@ -137,6 +152,7 @@ export class PlayerController {
       const speed = -this.vy;
       this.y = ground;
       this.vy = 0;
+      if (speed > 2) this.stretch.kick(-Math.min(5.2, speed * 0.62));
       if (speed > 8) this.onLand?.(speed);
     }
   }
@@ -237,9 +253,11 @@ export class PlayerController {
     root.updateMatrix();
     this.model.position.set(x, y - (this.hipHeight - 0.32), z).applyMatrix4(root.matrix);
     this.model.rotation.copy(root.rotation);
+    this.model.scale.setScalar(1);
     if (!b.hips) return;
     b.hips.position.y = this.hipHeight;
-    b.hips.rotation.x = 0;
+    b.hips.rotation.set(0, 0, 0);
+    b.torso?.rotation.set(0, 0, 0);
     for (const n of ['leg_L', 'leg_R']) b[n]?.rotation.set(-1.45, 0, 0);
     for (const n of ['shin_L', 'shin_R']) b[n]?.rotation.set(1.3, 0, 0);
     for (const n of ['arm_L', 'arm_R']) b[n]?.rotation.set(-1, 0, 0);
@@ -254,10 +272,25 @@ export class PlayerController {
     const set = (bone, x) => { if (bone) bone.rotation.x += (x - bone.rotation.x) * ease; };
     this.phase += (this.swimming ? 4 : 2.2 + speed * 1.45) * dt;
     const swing = Math.sin(this.phase);
+    this.recoil *= Math.exp(-13 * dt);
+    // Taller while rising, squat on landing. The width makes up for it, so the volume stays the same.
+    const tall = Math.max(-0.2, Math.min(0.16, this.stretch.update(0, dt)));
+    this.model.scale.set(1 - tall * 0.5, 1 + tall, 1 - tall * 0.5);
+    // Leans into turns, more at speed.
+    const turn = Math.atan2(Math.sin(this.yaw - this.heading), Math.cos(this.yaw - this.heading)) / Math.max(dt, 0.004);
+    this.heading = this.yaw;
+    const upright = this.swimming || this.stun > 0 || this.pose === 'gun';
+    b.hips.rotation.z = this.lean.update(upright ? 0 : Math.max(-0.26, Math.min(0.26, -turn * speed * 0.0062)), dt);
+    if (b.torso) {
+      b.torso.rotation.y += ((upright || !this.grounded ? 0 : swing * Math.min(0.2, speed * 0.026)) - b.torso.rotation.y) * ease;
+      b.torso.rotation.x = -this.recoil * 0.16;
+    }
 
     if (this.stun > 0.35) { // Flat on his back.
       set(b.hips, -1.5);
       b.hips.position.y += (0.22 - b.hips.position.y) * ease;
+      this.hips.x = b.hips.position.y - this.hipHeight; // Gets up from here.
+      this.hips.v = 0;
       for (const n of ['arm_L', 'arm_R', 'leg_L', 'leg_R']) set(b[n], -0.4);
       return;
     }
@@ -275,7 +308,7 @@ export class PlayerController {
     const stride = air ? 0.5 : Math.min(1, speed / 7) * 0.95;
     const s = air ? 1 : swing;
     const low = this.crouching && !air;
-    set(b.hips, low ? 0.35 : Math.min(0.2, speed * 0.02));
+    set(b.hips, low ? 0.35 : speed > 6 ? 0.1 + Math.min(0.18, (speed - 6) * 0.05) : speed * 0.018); // Sprinters lean in.
     set(b.leg_L, -s * stride);
     set(b.leg_R, s * stride);
     set(b.shin_L, stride * (0.55 + 0.55 * Math.cos(this.phase)));
@@ -292,8 +325,9 @@ export class PlayerController {
     }
     if (this.pose === 'gun') {
       const level = -1.52 - (low ? 0.35 : 0);
-      for (const n of ['arm_L', 'arm_R']) if (b[n]) b[n].rotation.x = level;
-      for (const n of ['forearm_L', 'forearm_R']) if (b[n]) b[n].rotation.x = 0;
+      // Recoil throws the arms up and folds the elbows.
+      for (const n of ['arm_L', 'arm_R']) if (b[n]) b[n].rotation.x = level - this.recoil * 0.2;
+      for (const n of ['forearm_L', 'forearm_R']) if (b[n]) b[n].rotation.x = -this.recoil * 0.24;
     } else if (this.pose === 'talk') {
       set(b.arm_R, -0.55 + Math.sin(this.phase * 2.3) * 0.25);
       set(b.forearm_R, -1.1 + Math.sin(this.phase * 3.1) * 0.35);
@@ -301,7 +335,24 @@ export class PlayerController {
       if (b.arm_R) b.arm_R.rotation.x = -1.9 + this.swing * 2;
       if (b.forearm_R) b.forearm_R.rotation.x = -this.swing * 3;
     }
-    const height = this.hipHeight - (low ? 0.36 : 0) - (air ? 0 : Math.abs(swing) * stride * 0.05);
-    b.hips.position.y += (height - b.hips.position.y) * ease;
+    // The free hand reaches across to steady the gun.
+    if (b.arm_L) b.arm_L.rotation.z += ((this.pose === 'gun' ? -0.66 : 0) - b.arm_L.rotation.z) * ease;
+    if (this.reload > 0) this.reloadPose(b, low);
+    // Dropping into a crouch, the hips sink past the mark and settle.
+    b.hips.position.y = this.hipHeight + this.hips.update((low ? -0.36 : 0) - (air ? 0 : Math.abs(swing) * stride * 0.05), dt);
+  }
+
+  // The gun dips, the free hand goes to the magazine and back, and the gun comes up again.
+  reloadPose(b, low) {
+    const t = this.reload;
+    const dip = Math.sin(Math.min(1, t * 1.08) * Math.PI) ** 0.6;
+    const raised = this.pose === 'gun';
+    const from = raised ? -1.52 - (low ? 0.35 : 0) : -0.5;
+    const mix = (a, c) => a + (c - a) * dip;
+    if (b.arm_R) b.arm_R.rotation.x = mix(from, -0.92);
+    if (b.forearm_R) b.forearm_R.rotation.x = mix(raised ? 0 : -0.5, -0.95);
+    if (b.arm_L) b.arm_L.rotation.x = mix(from, -0.62 + Math.sin(t * Math.PI * 3) * 0.16);
+    if (b.forearm_L) b.forearm_L.rotation.x = mix(raised ? 0 : -0.5, -1.35 + Math.sin(t * Math.PI * 3) * 0.25);
+    if (b.torso) b.torso.rotation.x += dip * 0.1;
   }
 }

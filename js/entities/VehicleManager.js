@@ -158,9 +158,10 @@ export class VehicleManager {
     return best;
   }
 
-  render(alpha, camera, time) {
+  render(alpha, camera, time, dt = 0) {
     for (const v of this.vehicles) {
-      if (v.active) v.view.render(v.physics, alpha, camera, time);
+      const running = (v.manned || (v.driver && !v.driver.empty)) && !v.wrecked && !v.physics.dead;
+      if (v.active) v.view.render(v.physics, alpha, camera, time, dt, running);
       else v.view.hide();
     }
   }

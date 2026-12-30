@@ -101,14 +101,18 @@ export class DamageSystem {
     this.hooks.explode(v);
   }
 
-  // Core flash, a tight fireball, embers, then layered smoke that keeps rising. Smoke goes first so the
-  // fire draws over it.
+  // Core flash, a shock ring, a churning fireball, thrown wreckage and embers, then smoke that keeps rising (see
+  // City.plumes). Smoke goes first so the fire draws over it.
   blastEffect(x, y, z, size = 1) {
-    this.particles.emit('soot', 12 * size, x, y + 1.4, z, 0, 0, 0, size);
-    this.particles.emit('smoke', 8 * size, x, y + 2, z, 0, 1.5, 0, size);
-    this.particles.emit('blast', 26 * size, x, y + 0.7, z, 0, 0, 0, size);
-    this.particles.emit('ember', 26 * size, x, y + 0.8, z);
-    this.particles.emit('flash', 2, x, y + 1, z, 0, 0, 0, size);
+    const { particles } = this;
+    particles.emit('soot', 12 * size, x, y + 1.4, z, 0, 0, 0, size);
+    particles.emit('dust', 10 * size, x, y + 0.2, z, 0, 0, 0, 3 * size);
+    particles.emit('blast', 24 * size, x, y + 0.7, z, 0, 0, 0, size);
+    particles.emit('blast', 8 * size, x, y + 0.9, z, 0, 3, 0, size * 0.7);
+    particles.emit('chunk', 12 * size, x, y + 0.8, z);
+    particles.emit('ember', 30 * size, x, y + 0.8, z);
+    particles.emit('shock', 1, x, y + 1, z, 0, 0, 0, size);
+    particles.emit('flash', 2, x, y + 1, z, 0, 0, 0, size);
   }
 
   // Throws and damages every vehicle around a point.
